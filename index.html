@@ -133,7 +133,8 @@ function preview(ch){const W=520,H=170,t=new THREE.WebGLRenderTarget(W,H);t.text
  for(let r=0;r<H;r++)im.data.set(b.subarray((H-1-r)*W*4,(H-r)*W*4),r*W*4);x.putImageData(im,0,0);return cv.toDataURL();}
 // menu
 let mode='bench',seat=0,won=0,first=0,opp='',sel=0,pens=[],turn=0,phase='menu',score=[0,0],still=0,koT=0,slow=1,introT=0,timer=0,winner=0,orbit=0,shake=0;
-let owned=new Set();
+let owned=new Set(),coins=0,collectionBonusClaimed=false;
+try{const savedCoins=Number(localStorage.getItem('pf_coins'));coins=Number.isSafeInteger(savedCoins)&&savedCoins>0?savedCoins:0;collectionBonusClaimed=localStorage.getItem('pf_collection_bonus')==='1';}catch(e){}
 try{const saved=JSON.parse(localStorage.getItem('pf_owned')||'null');if(Array.isArray(saved))saved.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<CH.length)owned.add(i);});}catch(e){}
 if(!owned.size)owned.add(Math.floor(Math.random()*CH.length));
 try{const savedSel=+localStorage.getItem('pf_sel');sel=owned.has(savedSel)?savedSel:[...owned][0];}catch(e){sel=[...owned][0];}
@@ -145,7 +146,7 @@ CH.forEach((c,i)=>{const b=document.createElement('button');collectionCards[i]=b
  b.onclick=()=>{if(!owned.has(i))return;sel=i;try{localStorage.setItem('pf_sel',sel);}catch(e){}refreshCollection();};$('grid').appendChild(b);});
 function refreshCollection(){collectionCards.forEach((b,i)=>{const has=owned.has(i);b.className='ch'+(i===sel?' on':'')+(has?'':' locked');b.querySelector('h3 span').textContent=has?CH[i].t:'Locked';});}
 refreshCollection();BOSS.img=preview(BOSS);
-function save(){try{localStorage.setItem('pf_seat',seat);localStorage.setItem('pf_won',won);localStorage.setItem('pf_owned',JSON.stringify([...owned]));localStorage.setItem('pf_sel',sel);}catch(e){}}
+function save(){try{localStorage.setItem('pf_seat',seat);localStorage.setItem('pf_won',won);localStorage.setItem('pf_owned',JSON.stringify([...owned]));localStorage.setItem('pf_sel',sel);localStorage.setItem('pf_coins',coins);localStorage.setItem('pf_collection_bonus',collectionBonusClaimed?'1':'0');}catch(e){}}
 try{seat=+localStorage.getItem('pf_seat')||0;won=+localStorage.getItem('pf_won')||0;}catch(e){}
 save();
 const subTxt=()=>{$('sub').textContent=mode==='bench'?'Collection '+owned.size+'/'+CH.length+' · Seat '+Math.min(seat+1,12)+' of 12 · Wins '+won:'v1.1 · Two players, one phone';};
@@ -249,7 +250,7 @@ function resolve(){const l=pens.map(p=>p.f);slow=1;cut('');if(l[0]&&l[1])return 
  const w=l[1]?0:1;score[w]++;winner=w;
  if(score[w]>=3){phase='over';sfx('win');cheer=3;let ti,sm,nx='Rematch';
   if(mode==='duo'){ti='Player '+(w+1)+' wins';sm='Winner keeps the pen';}
-  else if(w===0){won++;const ch=opp==='Trimax',reward=CH.indexOf(pens[1].ch);ti=ch?'Champion':'Victory';if(!ch&&reward>=0&&!owned.has(reward)){owned.add(reward);sm='Unlocked '+CH[reward].n;refreshCollection();}else{sm=ch?'You beat the whole bench':'You defeated '+opp;}nx=ch?'Play again':'Next opponent';seat=ch?0:seat+1;save();}
+  else if(w===0){won++;const ch=opp==='Trimax',reward=CH.indexOf(pens[1].ch);ti=ch?'Champion':'Victory';if(!ch&&reward>=0&&!owned.has(reward)){owned.add(reward);sm='Unlocked '+CH[reward].n;refreshCollection();}else{sm=ch?'You beat the whole bench':'You defeated '+opp;}if(!ch){coins=Math.min(Number.MAX_SAFE_INTEGER,coins+10);sm+=' · +10 Ink Coins';if(owned.size===CH.length&&!collectionBonusClaimed){coins=Math.min(Number.MAX_SAFE_INTEGER,coins+100);collectionBonusClaimed=true;sm+=' · Collection complete +100 bonus';}}nx=ch?'Play again':'Next opponent';seat=ch?0:seat+1;save();}
   else{ti='Defeated';sm=opp+' keeps your pen';}
   ui('Match over');cut(ti+'<br><small>'+sm+'</small>');$('nx').textContent=nx;$('nx').style.display='';}else resetRound(w?"Opponent scores.":"Point to you.");}
 function update(rd){const dt=rd*slow;
