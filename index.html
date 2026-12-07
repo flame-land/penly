@@ -69,6 +69,7 @@ button{font:inherit;cursor:pointer}
 <button id="camBtn" aria-label="Change camera view">📷</button><div id="lab" style="display:none"></div><div id="menu"><h1><b>PEN</b>FIGHT</h1><div class="sub" id="sub"></div><div id="modes"><button class="on" data-m="bench">The Bench</button><button data-m="duo">Pass &amp; play</button></div><div id="grid"></div><button class="pill" id="go">Start match</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="game-data.js"></script>
+<script src="pen-renderer.js"></script>
 <script>
 const errs=[];function showErr(m){errs.push(String(m));let e=document.getElementById('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;bottom:64px;z-index:99;background:#7a1f1f;color:#fff;font:12px monospace;padding:8px;border-radius:4px;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='Error: '+errs.slice(-3).join(' | ');}
 window.addEventListener('error',ev=>showErr((ev.message||'error')+' @'+(ev.lineno||'?')));window.addEventListener('unhandledrejection',ev=>showErr('promise: '+(ev.reason&&ev.reason.message||ev.reason)));
@@ -119,29 +120,12 @@ const frame=new THREE.Mesh(new THREE.BoxGeometry(12.6,4.4,.2),M({color:0x7a5230,
 const lm=new THREE.MeshBasicMaterial({color:0xe6e2d6});for(const x of[-6,6])for(const z of[-6,4]){const l=new THREE.Mesh(new THREE.BoxGeometry(5,.15,1.4),lm);l.position.set(x,11.8,z);scene.add(l);}
 // reflection map from the room
 const ENV=null;envMats.push(flM);envMats.forEach(m=>{m.envMap=null;m.needsUpdate=true;});
-// pen models
-function mat(t,c){const o={color:c,side:2};
- if(t==='m'||t==='g'||t==='k')Object.assign(o,{metalness:1,roughness:.22});else if(t==='r')o.roughness=.85;else if(t==='t')Object.assign(o,{transparent:true,opacity:.55,roughness:.08,depthWrite:false});else Object.assign(o,{roughness:.25,metalness:.05});
- return(t==='p'||t==='t')?new THREE.MeshPhysicalMaterial(Object.assign(o,{clearcoat:1,clearcoatRoughness:.08})):new THREE.MeshStandardMaterial(o);}
-const T=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=1;t.encoding=THREE.sRGBEncoding;return t;};
-function clipGeo(len,w){const s=new THREE.Shape(),h=w/2;s.moveTo(-len/2,-h);s.lineTo(len/2-h,-h);s.quadraticCurveTo(len/2+h,-h,len/2+h,0);s.quadraticCurveTo(len/2+h,h,len/2-h,h);s.lineTo(-len/2,h);s.lineTo(-len/2,-h);
- const g=new THREE.ExtrudeGeometry(s,{depth:.012,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:4,curveSegments:12});g.translate(0,0,-.006);return g;}
-function penGroup(ch){const p=new THREE.Group();
- ch.s.forEach(([a,b,r0,r1,t,c,sd],k)=>{let geo,m;
-  if(sd){geo=new THREE.CylinderGeometry(r1,r0,b-a,sd);}
-  else if(t==='r'||t==='k'){const per=t==='k'?.022:.04,n=Math.max(8,Math.round((b-a)/per)*6),pts=[];for(let i=0;i<=n;i++){const u=i/n,rr=r0+(r1-r0)*u+(i>0&&i<n?.0045*Math.sin(u*(b-a)/per*Math.PI*2):0);pts.push(new THREE.Vector2(i===0||i===n?rr-.01:rr,a+(b-a)*u));}pts.unshift(new THREE.Vector2(0,a));pts.push(new THREE.Vector2(0,b));geo=new THREE.LatheGeometry(pts,64);}
-  else{const f=Math.min(.014,(b-a)/4);geo=new THREE.LatheGeometry([[0,a],[Math.max(r0-f,.005),a],[r0,a+f*.6],[r0,a+f],[r1,b-f],[r1,b-f*.6],[Math.max(r1-f,.005),b],[0,b]].map(q=>new THREE.Vector2(q[0],q[1])),64);}
-  m=new THREE.Mesh(geo,mat(t,c));m.rotation.z=-Math.PI/2;if(sd)m.position.x=(a+b)/2;if(ch.flat===k)m.scale.z=.4;p.add(m);});
- if(ch.flat!==undefined){const sl=new THREE.Mesh(new THREE.BoxGeometry(.3,.02,.008),new THREE.MeshStandardMaterial({color:0x111111}));sl.position.set(1.08,0,0);p.add(sl);}
- if(ch.l){const[tx,a,b,r,col]=ch.l,lab=T(128,512,x=>{x.translate(64,256);x.rotate(-Math.PI/2);x.fillStyle=col;x.font='bold 40px sans-serif';x.textAlign='center';x.fillText(tx,0,14);});
-  const d=new THREE.Mesh(new THREE.CylinderGeometry(r+.002,r+.002,b-a,48,1,true,-Math.PI/2-.55,1.1),new THREE.MeshStandardMaterial({map:lab,transparent:true,roughness:.4,depthWrite:false}));d.rotation.z=-Math.PI/2;d.position.x=(a+b)/2;p.add(d);}
- if(ch.c){const k=new THREE.Mesh(clipGeo(ch.c[1],.07),mat('m',ch.c[2]));k.rotation.x=Math.PI/2;k.position.set(ch.c[0],.15,0);p.add(k);const pv=new THREE.Mesh(new THREE.SphereGeometry(.032,20,14),mat('m',ch.c[2]));pv.position.set(ch.c[0]-ch.c[1]/2,.15,0);p.add(pv);}
- if(ch.ball){const bl=new THREE.Mesh(new THREE.SphereGeometry(ch.ball[1],24,16),mat('m',0xdddddd));bl.position.x=ch.ball[0];p.add(bl);}
- return p;}
+// Pen model construction lives in pen-renderer.js.
+
 const blobT=tex(128,64,x=>{x.translate(64,32);x.scale(1,.5);const g=x.createRadialGradient(0,0,2,0,0,62);g.addColorStop(0,"rgba(0,0,0,.9)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(-64,-64,128,128);});
-function mkPen(ch){const g=new THREE.Group(),p=penGroup(ch);p.traverse(o=>{o.castShadow=true;});g.add(p);scene.add(g);const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.6}));blob.rotation.order="YXZ";blob.rotation.x=-Math.PI/2;scene.add(blob);
+function mkPen(ch){const g=new THREE.Group(),p=PEN_RENDERER.createModel(ch);p.traverse(o=>{o.castShadow=true;});g.add(p);scene.add(g);const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.6}));blob.rotation.order="YXZ";blob.rotation.x=-Math.PI/2;scene.add(blob);
  return{g,p,ch,blob,x:0,z:0,a:0,vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,im:1/ch.m,iI:1/(ch.m*1.8),offs:[-1.03,-.52,0,.52,1.03],r:.17};}
-function preview(ch){const W=520,H=170,t=new THREE.WebGLRenderTarget(W,H);t.texture.encoding=THREE.sRGBEncoding;const s=new THREE.Scene(),g=penGroup(ch);g.rotation.set(.6,-.3,.16);s.add(g,new THREE.AmbientLight(0xffffff,.8));
+function preview(ch){const W=520,H=170,t=new THREE.WebGLRenderTarget(W,H);t.texture.encoding=THREE.sRGBEncoding;const s=new THREE.Scene(),g=PEN_RENDERER.createModel(ch);g.rotation.set(.6,-.3,.16);s.add(g,new THREE.AmbientLight(0xffffff,.8));
  const d=new THREE.DirectionalLight(0xffffff,1.1);d.position.set(2,4,3);s.add(d);const c=new THREE.PerspectiveCamera(24,W/H,.1,50);c.position.set(0,0,2.9);
  ren.setClearColor(0,0);ren.setRenderTarget(t);ren.clear();ren.render(s,c);const b=new Uint8Array(W*H*4);ren.readRenderTargetPixels(t,0,0,W,H,b);ren.setRenderTarget(null);t.dispose();
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),im=x.createImageData(W,H);
