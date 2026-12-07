@@ -18,6 +18,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp game-data.js www/game-data.js
           curl -L https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
       - name: Set up Capacitor
