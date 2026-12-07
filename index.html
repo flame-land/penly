@@ -43,6 +43,7 @@ button{font:inherit;cursor:pointer}
 .ch{position:relative;background:var(--paper) repeating-linear-gradient(transparent 0 23px,rgba(70,110,170,.22) 23px 24px);color:var(--ink);border:0;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.3),0 8px 18px rgba(0,0,0,.35);font-family:Georgia,serif}
 .ch.on{background:var(--paper) repeating-linear-gradient(transparent 0 23px,rgba(70,110,170,.22) 23px 24px);box-shadow:0 0 0 2px var(--blue),0 10px 22px rgba(0,0,0,.45);transform:translateY(-2px)}
 .ch.on::after{content:"✓ Selected";position:absolute;top:8px;right:12px;font-size:10px;letter-spacing:2px;color:var(--blue);text-transform:uppercase}
+ .ch.locked{opacity:.55;filter:saturate(.25)}.ch.locked img{filter:grayscale(1)}.ch.locked h3 span{color:#8b3d2c;font-style:normal}
 .ch h3{font-family:Georgia,serif;font-weight:700;letter-spacing:1px;text-transform:none;font-size:15px}.ch h3 span{color:var(--pencil);letter-spacing:1px;font-style:italic;font-weight:400}
 .st{color:var(--pencil);opacity:1;font-size:10px;letter-spacing:1px}.st i{background:rgba(0,0,0,.12);height:3px}.st i u{background:var(--ink)}
 #modes button{font-family:Georgia,serif;border:1px solid rgba(243,238,224,.5);border-radius:3px;color:var(--paper);letter-spacing:2px;text-transform:none;font-size:13px}
@@ -132,13 +133,19 @@ function preview(ch){const W=520,H=170,t=new THREE.WebGLRenderTarget(W,H);t.text
  for(let r=0;r<H;r++)im.data.set(b.subarray((H-1-r)*W*4,(H-r)*W*4),r*W*4);x.putImageData(im,0,0);return cv.toDataURL();}
 // menu
 let mode='bench',seat=0,won=0,first=0,opp='',sel=0,pens=[],turn=0,phase='menu',score=[0,0],still=0,koT=0,slow=1,introT=0,timer=0,winner=0,orbit=0,shake=0;
+let owned=new Set();
+try{const saved=JSON.parse(localStorage.getItem('pf_owned')||'null');if(Array.isArray(saved))saved.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<CH.length)owned.add(i);});}catch(e){}
+if(!owned.size)owned.add(Math.floor(Math.random()*CH.length));
+try{const savedSel=+localStorage.getItem('pf_sel');sel=owned.has(savedSel)?savedSel:[...owned][0];}catch(e){sel=[...owned][0];}
+
 const bar=(l,v)=>'<div class="st">'+l+'<i><u style="width:'+Math.round(v*100)+'%"></u></i></div>';
-CH.forEach((c,i)=>{const b=document.createElement('button');b.className='ch'+(i?'':' on');
- c.img=preview(c);b.innerHTML='<img src="'+c.img+'"><h3>'+c.n+'<span>'+c.t+'</span></h3>'+bar('Mass',c.m/1.6)+bar('Power',c.p/3.9)+bar('Agility',.7/c.m);
- b.onclick=()=>{sel=i;document.querySelectorAll('.ch').forEach((e,j)=>e.classList.toggle('on',j===i));};$('grid').appendChild(b);});BOSS.img=preview(BOSS);
-function save(){try{localStorage.setItem('pf_seat',seat);localStorage.setItem('pf_won',won);}catch(e){}}
+CH.forEach((c,i)=>{const b=document.createElement('button');b.className='ch'+(i===sel?' on':'')+(owned.has(i)?'':' locked');
+ c.img=preview(c);b.innerHTML='<img src="'+c.img+'"><h3>'+c.n+'<span>'+(owned.has(i)?c.t:'Locked')+'</span></h3>'+bar('Mass',c.m/1.6)+bar('Power',c.p/3.9)+bar('Agility',.7/c.m);
+ b.onclick=()=>{if(!owned.has(i))return;sel=i;try{localStorage.setItem('pf_sel',sel);}catch(e){}document.querySelectorAll('.ch').forEach((e,j)=>e.classList.toggle('on',j===i));};$('grid').appendChild(b);});BOSS.img=preview(BOSS);
+function save(){try{localStorage.setItem('pf_seat',seat);localStorage.setItem('pf_won',won);localStorage.setItem('pf_owned',JSON.stringify([...owned]));localStorage.setItem('pf_sel',sel);}catch(e){}}
 try{seat=+localStorage.getItem('pf_seat')||0;won=+localStorage.getItem('pf_won')||0;}catch(e){}
-const subTxt=()=>{$('sub').textContent=mode==='bench'?'v1.1 · Seat '+Math.min(seat+1,12)+' of 12 · Pens won '+won:'v1.1 · Two players, one phone';};
+save();
+const subTxt=()=>{$('sub').textContent=mode==='bench'?'Collection '+owned.size+'/'+CH.length+' · Seat '+Math.min(seat+1,12)+' of 12 · Wins '+won:'v1.1 · Two players, one phone';};
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x===b));subTxt();});subTxt();
 const turnMsg=m=>mode==='duo'?(turn?"Player 2: your flick.":"Player 1: your flick."):(turn?"Opponent is aiming…":(m||HINT));
 const HINT="Grab your pen anywhere, pull back and release. Grab near an end to make it spin. Two fingers for a double grip.";
@@ -166,7 +173,7 @@ function resetRound(msg){let n=0;const f=Math.random()<.5?1:-1;
  while((Math.hypot(pens[0].x-pens[1].x,pens[0].z-pens[1].z)<3||!pens.every(p=>Math.abs(p.x)+Math.abs(Math.cos(p.a))*1.3<TW/2-.3&&Math.abs(p.z)+Math.abs(Math.sin(p.a))*1.3<TD/2-.3))&&++n<80);
  for(const p of pens)Object.assign(p,{vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,th:0,stun:0,skip:false});clearStains();rec=[];
  phase='aim';first=1-first;turn=first;timer=0;still=0;slow=1;ui(turnMsg(msg));}
-function begin(){const pc=CH[sel],oc=(mode==='bench'&&seat>=11)?BOSS:CH[(sel+1+(Math.random()*CH.length|0))%CH.length];
+function begin(){if(!owned.has(sel))sel=[...owned][0];const pc=CH[sel],oc=(mode==='bench'&&seat>=11)?BOSS:CH[(sel+1+(Math.random()*CH.length|0))%CH.length];
  opp=mode==='duo'?'Player 2':(seat>=11?'Trimax':NAMES[seat]);
  pens.forEach(p=>{scene.remove(p.g);scene.remove(p.blob);});pens=[mkPen(pc),mkPen(oc)];score=[0,0];first=Math.random()<.5?1:0;$('menu').style.display='none';$('nx').style.display='none';resetRound();phase='intro';introT=0;ui('');}
 $('go').onclick=begin;
