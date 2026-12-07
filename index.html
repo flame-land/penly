@@ -139,9 +139,12 @@ if(!owned.size)owned.add(Math.floor(Math.random()*CH.length));
 try{const savedSel=+localStorage.getItem('pf_sel');sel=owned.has(savedSel)?savedSel:[...owned][0];}catch(e){sel=[...owned][0];}
 
 const bar=(l,v)=>'<div class="st">'+l+'<i><u style="width:'+Math.round(v*100)+'%"></u></i></div>';
-CH.forEach((c,i)=>{const b=document.createElement('button');b.className='ch'+(i===sel?' on':'')+(owned.has(i)?'':' locked');
- c.img=preview(c);b.innerHTML='<img src="'+c.img+'"><h3>'+c.n+'<span>'+(owned.has(i)?c.t:'Locked')+'</span></h3>'+bar('Mass',c.m/1.6)+bar('Power',c.p/3.9)+bar('Agility',.7/c.m);
- b.onclick=()=>{if(!owned.has(i))return;sel=i;try{localStorage.setItem('pf_sel',sel);}catch(e){}document.querySelectorAll('.ch').forEach((e,j)=>e.classList.toggle('on',j===i));};$('grid').appendChild(b);});BOSS.img=preview(BOSS);
+const collectionCards=[];
+CH.forEach((c,i)=>{const b=document.createElement('button');collectionCards[i]=b;
+ c.img=preview(c);b.innerHTML='<img src="'+c.img+'"><h3>'+c.n+'<span></span></h3>'+bar('Mass',c.m/1.6)+bar('Power',c.p/3.9)+bar('Agility',.7/c.m);
+ b.onclick=()=>{if(!owned.has(i))return;sel=i;try{localStorage.setItem('pf_sel',sel);}catch(e){}refreshCollection();};$('grid').appendChild(b);});
+function refreshCollection(){collectionCards.forEach((b,i)=>{const has=owned.has(i);b.className='ch'+(i===sel?' on':'')+(has?'':' locked');b.querySelector('h3 span').textContent=has?CH[i].t:'Locked';});}
+refreshCollection();BOSS.img=preview(BOSS);
 function save(){try{localStorage.setItem('pf_seat',seat);localStorage.setItem('pf_won',won);localStorage.setItem('pf_owned',JSON.stringify([...owned]));localStorage.setItem('pf_sel',sel);}catch(e){}}
 try{seat=+localStorage.getItem('pf_seat')||0;won=+localStorage.getItem('pf_won')||0;}catch(e){}
 save();
@@ -173,7 +176,7 @@ function resetRound(msg){let n=0;const f=Math.random()<.5?1:-1;
  while((Math.hypot(pens[0].x-pens[1].x,pens[0].z-pens[1].z)<3||!pens.every(p=>Math.abs(p.x)+Math.abs(Math.cos(p.a))*1.3<TW/2-.3&&Math.abs(p.z)+Math.abs(Math.sin(p.a))*1.3<TD/2-.3))&&++n<80);
  for(const p of pens)Object.assign(p,{vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,th:0,stun:0,skip:false});clearStains();rec=[];
  phase='aim';first=1-first;turn=first;timer=0;still=0;slow=1;ui(turnMsg(msg));}
-function begin(){if(!owned.has(sel))sel=[...owned][0];const pc=CH[sel],oc=(mode==='bench'&&seat>=11)?BOSS:CH[(sel+1+(Math.random()*CH.length|0))%CH.length];
+function begin(){if(!owned.has(sel))sel=[...owned][0];const pc=CH[sel],unowned=CH.map((c,i)=>i).filter(i=>!owned.has(i)),fallback=CH.map((c,i)=>i).filter(i=>i!==sel),opponentIndex=unowned.length?unowned[Math.floor(Math.random()*unowned.length)]:fallback[Math.floor(Math.random()*fallback.length)],oc=(mode==='bench'&&seat>=11)?BOSS:CH[opponentIndex];
  opp=mode==='duo'?'Player 2':(seat>=11?'Trimax':NAMES[seat]);
  pens.forEach(p=>{scene.remove(p.g);scene.remove(p.blob);});pens=[mkPen(pc),mkPen(oc)];score=[0,0];first=Math.random()<.5?1:0;$('menu').style.display='none';$('nx').style.display='none';resetRound();phase='intro';introT=0;ui('');}
 $('go').onclick=begin;
@@ -246,7 +249,7 @@ function resolve(){const l=pens.map(p=>p.f);slow=1;cut('');if(l[0]&&l[1])return 
  const w=l[1]?0:1;score[w]++;winner=w;
  if(score[w]>=3){phase='over';sfx('win');cheer=3;let ti,sm,nx='Rematch';
   if(mode==='duo'){ti='Player '+(w+1)+' wins';sm='Winner keeps the pen';}
-  else if(w===0){won++;const ch=opp==='Trimax';ti=ch?'Champion':'Victory';sm=ch?'You beat the whole bench':'You keep '+opp+"’s pen";nx=ch?'Play again':'Next opponent';seat=ch?0:seat+1;save();}
+  else if(w===0){won++;const ch=opp==='Trimax',reward=CH.indexOf(pens[1].ch);ti=ch?'Champion':'Victory';if(!ch&&reward>=0&&!owned.has(reward)){owned.add(reward);sm='Unlocked '+CH[reward].n;refreshCollection();}else{sm=ch?'You beat the whole bench':'You defeated '+opp;}nx=ch?'Play again':'Next opponent';seat=ch?0:seat+1;save();}
   else{ti='Defeated';sm=opp+' keeps your pen';}
   ui('Match over');cut(ti+'<br><small>'+sm+'</small>');$('nx').textContent=nx;$('nx').style.display='';}else resetRound(w?"Opponent scores.":"Point to you.");}
 function update(rd){const dt=rd*slow;
