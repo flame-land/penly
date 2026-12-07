@@ -148,7 +148,7 @@ function penGroup(ch){const p=new THREE.Group();
  return p;}
 const blobT=tex(128,64,x=>{x.translate(64,32);x.scale(1,.5);const g=x.createRadialGradient(0,0,2,0,0,62);g.addColorStop(0,"rgba(0,0,0,.9)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(-64,-64,128,128);});
 function mkPen(ch){const g=new THREE.Group(),p=penGroup(ch);p.traverse(o=>{o.castShadow=true;});g.add(p);scene.add(g);const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false,opacity:.6}));blob.rotation.order="YXZ";blob.rotation.x=-Math.PI/2;scene.add(blob);
- return{g,p,ch,blob,x:0,z:0,a:0,vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,im:1/ch.m,iI:1/(ch.m*(2.5*2.5/12+.17*.17/2)),offs:[-1.03,-.52,0,.52,1.03],r:.17};}
+ return{g,p,ch,blob,x:0,z:0,a:0,vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,im:1/ch.m,iI:1/(ch.m*1.8),offs:[-1.03,-.52,0,.52,1.03],r:.17};}
 function preview(ch){const W=520,H=170,t=new THREE.WebGLRenderTarget(W,H);t.texture.encoding=THREE.sRGBEncoding;const s=new THREE.Scene(),g=penGroup(ch);g.rotation.set(.6,-.3,.16);s.add(g,new THREE.AmbientLight(0xffffff,.8));
  const d=new THREE.DirectionalLight(0xffffff,1.1);d.position.set(2,4,3);s.add(d);const c=new THREE.PerspectiveCamera(24,W/H,.1,50);c.position.set(0,0,2.9);
  ren.setClearColor(0,0);ren.setRenderTarget(t);ren.clear();ren.render(s,c);const b=new Uint8Array(W*H*4);ren.readRenderTargetPixels(t,0,0,W,H,b);ren.setRenderTarget(null);t.dispose();
@@ -237,41 +237,16 @@ function onHit(v,x,z){const n=performance.now();if(v<1.2||n-lastHit<70)return;la
  }
 function poke(p,e,dx,dz){const k=p.ch.p,rx=e*HE*Math.cos(p.a),rz=e*HE*Math.sin(p.a),Fx=dx*k,Fz=dz*k;
  p.vx+=Fx*p.im;p.vz+=Fz*p.im;p.w+=(rx*Fz-rz*Fx)*p.iI*.8;sfx('poke');if(phase==='aim'){phase='move';still=0;rec=[];moveT=0;}}
-function collide(A,B){
- // Treat each pen as a capsule: one continuous centreline, not 25 overlapping point-circles.
- const hx=1.22, ax=Math.cos(A.a),az=Math.sin(A.a),bx=Math.cos(B.a),bz=Math.sin(B.a);
- const p1x=A.x-hx*ax,p1z=A.z-hx*az,q1x=A.x+hx*ax,q1z=A.z+hx*az;
- const p2x=B.x-hx*bx,p2z=B.z-hx*bz,q2x=B.x+hx*bx,q2z=B.z+hx*bz;
- const ux=q1x-p1x,uz=q1z-p1z,vx=q2x-p2x,vz=q2z-p2z,wx=p1x-p2x,wz=p1z-p2z;
- const aa=ux*ux+uz*uz,bb=ux*vx+uz*vz,cc=vx*vx+vz*vz,dd=ux*wx+uz*wz,ee=vx*wx+vz*wz,den=aa*cc-bb*bb;
- let sn=den>1e-9?(bb*ee-cc*dd)/den:0,tn=den>1e-9?(aa*ee-bb*dd)/den:ee/Math.max(cc,1e-9);
- sn=Math.max(0,Math.min(1,sn));tn=Math.max(0,Math.min(1,tn));
- // Re-clamp after endpoint constraints so both closest points lie on their finite segments.
- const cpAx=p1x+sn*ux,cpAz=p1z+sn*uz,cpBx=p2x+tn*vx,cpBz=p2z+tn*vz;
- const dx=cpBx-cpAx,dz=cpBz-cpAz,d2=dx*dx+dz*dz,rr=A.r+B.r;
- if(d2>=rr*rr||d2<1e-10)return;
- const d=Math.sqrt(d2),nx=dx/d,nz=dz/d,pen=rr-d;
- const rax=cpAx-A.x,raz=cpAz-A.z,rbx=cpBx-B.x,rbz=cpBz-B.z;
- const avx=A.vx-A.w*raz,avz=A.vz+A.w*rax,bvx=B.vx-B.w*rbz,bvz=B.vz+B.w*rbx;
- const rvx=bvx-avx,rvz=bvz-avz,vn=rvx*nx+rvz*nz;
- const ca=rax*nz-raz*nx,cb=rbx*nz-rbz*nx;
- const inv=A.im+B.im+ca*ca*A.iI+cb*cb*B.iI;
- if(vn<0){
-  const restitution=.22,j=-(1+restitution)*vn/inv;
-  A.vx-=j*nx*A.im;A.vz-=j*nz*A.im;A.w-=ca*j*A.iI;
-  B.vx+=j*nx*B.im;B.vz+=j*nz*B.im;B.w+=cb*j*B.iI;
-  // Coulomb friction at the actual contact point resists sideways slip and spin.
-  const tx=-nz,tz=nx,arvx=A.vx-A.w*raz,arvz=A.vz+A.w*rax,brvx=B.vx-B.w*rbz,brvz=B.vz+B.w*rbx;
-  const vt=(brvx-arvx)*tx+(brvz-arvz)*tz,cat=rax*tz-raz*tx,cbt=rbx*tz-rbz*tx;
-  const jt=Math.max(-.28*j,Math.min(.28*j,-vt/(A.im+B.im+cat*cat*A.iI+cbt*cbt*B.iI)));
-  A.vx-=jt*tx*A.im;A.vz-=jt*tz*A.im;A.w-=cat*jt*A.iI;
-  B.vx+=jt*tx*B.im;B.vz+=jt*tz*B.im;B.w+=cbt*jt*B.iI;
-  if(-vn>1.2){shake=Math.max(shake,Math.min(.3,-vn*.025));onHit(-vn,(cpAx+cpBx)/2,(cpAz+cpBz)/2);}
- }
- // Baumgarte-style positional correction prevents capsules sinking into one another.
- const corr=Math.max(pen-.006,0)*.72/(A.im+B.im);
- A.x-=nx*corr*A.im;A.z-=nz*corr*A.im;B.x+=nx*corr*B.im;B.z+=nz*corr*B.im;
-}
+function collide(A,B){for(const ta of A.offs)for(const tb of B.offs){
+  const rax=ta*Math.cos(A.a),raz=ta*Math.sin(A.a),rbx=tb*Math.cos(B.a),rbz=tb*Math.sin(B.a);
+  const dx=B.x+rbx-A.x-rax,dz=B.z+rbz-A.z-raz,d=Math.hypot(dx,dz),rr=A.r+B.r;if(d>=rr||d<1e-6)continue;
+  const nx=dx/d,nz=dz/d,pen=rr-d,s=A.im+B.im;A.x-=nx*pen*A.im/s;A.z-=nz*pen*A.im/s;B.x+=nx*pen*B.im/s;B.z+=nz*pen*B.im/s;
+  const vn=(B.vx-B.w*rbz-A.vx+A.w*raz)*nx+(B.vz+B.w*rbx-A.vz-A.w*rax)*nz;if(vn>=0)continue;const imp=-vn,spA=Math.hypot(A.vx,A.vz),spB=Math.hypot(B.vx,B.vz);
+  const cA=rax*nz-raz*nx,cB=rbx*nz-rbz*nx,j=-(1+(imp>2.5?.78:imp>1?.5:.2))*vn/(s+cA*cA*A.iI+cB*cB*B.iI);
+  A.vx-=j*nx*A.im;A.vz-=j*nz*A.im;B.vx+=j*nx*B.im;B.vz+=j*nz*B.im;A.w-=cA*j*A.iI;B.w+=cB*j*B.iI;
+  {const tx=-nz,tz=nx,vt=(B.vx-B.w*rbz-A.vx+A.w*raz)*tx+(B.vz+B.w*rbx-A.vz-A.w*rax)*tz,cAt=rax*tz-raz*tx,cBt=rbx*tz-rbz*tx,jt=Math.max(-.35*j,Math.min(.35*j,-vt/(s+cAt*cAt*A.iI+cBt*cBt*B.iI)));
+   A.vx-=jt*tx*A.im;A.vz-=jt*tz*A.im;B.vx+=jt*tx*B.im;B.vz+=jt*tz*B.im;A.w-=cAt*jt*A.iI;B.w+=cBt*jt*B.iI;}
+  if(imp>3.5){const h=Math.min(3.5,imp*.35);A.vy=Math.max(A.vy,h);B.vy=Math.max(B.vy,h);}shake=Math.max(shake,Math.min(imp>7?.45:.3,-vn*.03));onHit(-vn,(A.x+rax+B.x+rbx)/2,(A.z+raz+B.z+rbz)/2);}}
 function step(dt){for(const p of pens){
   if(p.f){const over=[-1.2,1.2].some(q=>Math.abs(p.x+q*Math.cos(p.a))<TW/2+.1&&Math.abs(p.z+q*Math.sin(p.a))<TD/2+.1);
    p.vy-=16*dt;p.y+=p.vy*dt;if(over){if(p.y<0){p.y=0;p.vy=Math.max(p.vy,0);}const ax=Math.abs(p.x)/(TW/2)>Math.abs(p.z)/(TD/2);if(ax)p.vx+=Math.sign(p.x)*14*dt;else p.vz+=Math.sign(p.z)*14*dt;}else if(!p.th)p.tilt+=3*dt;
@@ -279,8 +254,8 @@ function step(dt){for(const p of pens){
   p.x+=p.vx*dt;p.z+=p.vz*dt;p.a+=p.w*dt;
   if(p.y>0||p.vy>0){p.vy-=24*dt;p.y+=p.vy*dt;if(p.y<=0){const lv=-p.vy;p.y=0;p.vy=lv>2?lv*.28:0;if(lv>1.2)sfx('tock',lv);}}p.tilt=p.y*.7;
   const ca=Math.cos(p.a),sa=Math.sin(p.a);let va=p.vx*ca+p.vz*sa,vl=-p.vx*sa+p.vz*ca;
-  const sp=Math.hypot(va,vl),friction=1.05*dt;if(sp>0){const k=Math.max(0,sp-friction)/sp;va*=k;vl*=k;}
-  p.vx=va*ca-vl*sa;p.vz=va*sa+vl*ca;p.w*=Math.exp(-2.1*dt);if(p.w){const k=Math.max(0,Math.abs(p.w)-.55*dt)/Math.abs(p.w);p.w*=k;}
+  va*=Math.exp(-1.3*dt);vl*=Math.exp(-3.6*dt);const sp=Math.hypot(va,vl);if(sp>0){const k=Math.max(0,sp-.6*dt)/sp;va*=k;vl*=k;}
+  p.vx=va*ca-vl*sa;p.vz=va*sa+vl*ca;p.w*=Math.exp(-1.6*dt);if(p.w){const k=Math.max(0,Math.abs(p.w)-1.2*dt)/Math.abs(p.w);p.w*=k;}
   if(Math.hypot(p.vx,p.vz)<.05)p.vx=p.vz=0;if(Math.abs(p.w)<.08)p.w=0;if(Math.abs(p.x)>TW/2||Math.abs(p.z)>TD/2){p.f=1;p.vy=0;}}
  if(pens.length>1&&!pens[0].f&&!pens[1].f)collide(pens[0],pens[1]);for(const p of pens)if(![p.x,p.z,p.a,p.vx,p.vz,p.w,p.y,p.vy].every(Number.isFinite)){p.x=p.z=p.a=p.vx=p.vz=p.w=p.vy=p.y=0;}}
 const moving=()=>pens.some(p=>!p.f&&(p.vx||p.vz||p.w||p.y>0||p.vy>0));
