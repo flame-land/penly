@@ -177,7 +177,7 @@ async function handleApi(req,res,url){
  }
  if(req.method==="GET"&&url.pathname==="/v1/me/matches"){
   const limit=Math.max(1,Math.min(50,Number(url.searchParams.get("limit")||20)));
-  const r=await pool.query("SELECT m.id,m.mode,m.status,m.winner_player_id,m.started_at,m.completed_at,mp.result,mp.score_for FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 ORDER BY m.started_at DESC LIMIT $2",[playerId,limit]);
+  const r=await pool.query("SELECT m.id,m.mode,m.status,m.winner_player_id,m.started_at,m.completed_at,mp.result,mp.score_for,mp.pen_id,mp.pen_mass,mp.pen_power FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 ORDER BY m.started_at DESC LIMIT $2",[playerId,limit]);
   return json(res,200,{matches:r.rows});
  }
  if(req.method==="POST"&&url.pathname==="/v1/rooms"){
