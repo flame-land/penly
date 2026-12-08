@@ -10,14 +10,14 @@
 - HMAC-signed expiring application sessions.
 - Private party REST API, duel/FFA matchmaking queue, WebSocket transport and 30-second disconnect grace.
 - Transactional match finalization and idempotent winner coin grant.
-- Browser adapters for Discord SDK and online API.
+- Browser adapters for Discord SDK and online API, plus a UI-independent platform bridge.\n- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.
 - Automated tests for match rules, physics, device profiles, turn logic and 10-player runtime simulation.
 
 ## Not ready for public release
 - No production Discord application, client ID, secret, URL mapping or redirect configuration has been supplied.
 - No PostgreSQL instance or backend host has been provisioned; migrations have not been applied to a live database.
-- Online lobby/match UI is not wired to the new browser adapters.
-- Runtime state is process-local; restart aborts active matches. Multi-instance coordination is not implemented.
+- The platform bridge is loaded, but lobby/match UI is not wired to it. The local renderer still simulates only two players.
+- Runtime state is process-local; restart recovery is not implemented. Run one backend process only; multi-instance coordination is not implemented.
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
 - CI currently reports two high-severity npm advisories in the pinned Discord Embedded App SDK dependency tree (SDK/Zod); there is no compatible automatic fix reported. Resolve or mitigate upstream before public release.
