@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="discord-client-id" content="">
 <title>Pen Fight 3D v1.1</title>
 <style>
 html,body{height:100%;margin:0;background:#101010;overflow:hidden;font-family:"Helvetica Neue",system-ui,-apple-system,sans-serif;touch-action:none;user-select:none;color:#fff}
@@ -76,7 +77,9 @@ button{font:inherit;cursor:pointer}
 <script src="physics/pen-physics.js"></script>
 <script src="shared/arena-layout.js"></script>
 <script src="shared/turn-control.js"></script>
+<script src="platform/discord-sdk.bundle.js"></script>
 <script src="platform/discord-activity.js"></script>
+<script src="platform/online-client.js"></script>
 <script src="pen-renderer.js"></script>
 <script>
 const errs=[];function showErr(m){errs.push(String(m));let e=document.getElementById('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;bottom:64px;z-index:99;background:#7a1f1f;color:#fff;font:12px monospace;padding:8px;border-radius:4px;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='Error: '+errs.slice(-3).join(' | ');}
