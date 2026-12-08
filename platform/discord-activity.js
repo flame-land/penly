@@ -22,7 +22,7 @@ async function initialize(config){
  });
  if(!response.ok)throw new Error("Discord token exchange failed ("+response.status+").");
  const payload=await response.json();
- if(!payload||typeof payload.access_token!=="string"||!payload.access_token||typeof payload.session_token!=="string"||!payload.session_token)throw new Error("Token endpoint returned incomplete authentication material.");
+ if(!payload||typeof payload.access_token!=="string"||!payload.access_token||typeof payload.session_token!=="string"||!payload.session_token||!payload.player||typeof payload.player.id!=="string"||!payload.player.id)throw new Error("Token endpoint returned incomplete authentication material.");
  const auth=await sdk.commands.authenticate({access_token:payload.access_token});
  if(!auth||!auth.user||!auth.user.id||String(auth.user.id)!==String(payload.discordUserId))throw new Error("Discord authentication identity did not match the backend-verified user.");
  // Do not persist the Discord access token in localStorage or expose it to game saves.
