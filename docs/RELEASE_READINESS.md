@@ -18,7 +18,7 @@
 - No production Discord application, client ID, secret, URL mapping or redirect configuration has been supplied.
 - No PostgreSQL instance or backend host has been provisioned; migrations have not been applied to a live database.
 - The platform bridge is loaded, but lobby/match UI is not wired to it. The local renderer still simulates only two players.
-- Runtime state is process-local; restart recovery is not implemented. Run one backend process only; multi-instance coordination is not implemented.
+- Runtime is process-local with PostgreSQL snapshots and restart recovery; a restart can roll back up to roughly one second, and matches without a valid snapshot are aborted. Run one backend process only; multi-instance coordination is not implemented.
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
 - CI currently reports two high-severity npm advisories in the pinned Discord Embedded App SDK dependency tree (SDK/Zod); there is no compatible automatic fix reported. Resolve or mitigate upstream before public release.
@@ -30,7 +30,7 @@
 3. Resolve the remaining SDK/Zod dependency advisories or replace the SDK with a compatible verified release; rerun the audit.
 4. Connect lobby, parties, matchmaking and match UI to `PEN_PLATFORM`.
 5. Connect authoritative snapshots and inputs to the 3D renderer without changing physics coefficients.
-6. Implement durable match recovery and shared state/pub-sub before multi-instance scaling.
+6. Verify snapshot recovery and restore behavior against a live PostgreSQL instance; add shared state/pub-sub before multi-instance scaling.
 7. Test room lifecycle, matchmaking, reconnection, account deletion and reward idempotency under concurrency.
 8. Run 2–10 player load tests on real low-, mid- and high-tier devices.
 9. Complete external security review and backup/restore drills.
