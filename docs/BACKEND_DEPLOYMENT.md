@@ -27,13 +27,13 @@ Apply migrations in order:
 1. `server/migrations/001_initial_schema.sql`
 2. `server/migrations/002_seed_pen_catalog.sql`
 3. `server/migrations/003_rooms_and_matchmaking.sql`
-4. `server/migrations/004_account_deletion.sql`
+4. `server/migrations/004_account_deletion.sql`\n5. `server/migrations/005_selected_pen_stats.sql`\n6. `server/migrations/006_match_pen_snapshots.sql`
 
 The service does not automatically run schema migrations at boot. Run `npm run migrate` before starting the API. The runner applies ordered SQL files under `server/migrations/`, records SHA-256 checksums in `schema_migrations`, serializes concurrent migration attempts with a PostgreSQL advisory lock, and refuses edits to already-applied migrations.
 
 ## API surface
 - `POST /api/discord/token`: exchange Activity authorization code, verify Discord user identity, create/load internal player, return short-lived Pen Fight session.
-- `GET /v1/me`: authenticated profile, wallet ledger balance and owned pens.
+- `GET /v1/me`: authenticated profile, wallet ledger balance, owned pens and selected pen.\n- `POST /v1/me/pen`: select an already-owned pen; server validates ownership.\n- `GET /v1/pens`: public catalogue including server-owned mass/power values.
 - `POST /v1/me/delete`: delete the authenticated account and its personal data; blocked while the player is in an active match.
 - `GET /v1/pens`: public enabled pen catalogue.
 - `POST /v1/rooms`: create private room and one-time invite code.
@@ -48,7 +48,7 @@ The service does not automatically run schema migrations at boot. Run `npm run m
 - WebSocket `/ws`: authenticate with the first `auth` message, then subscribe to rooms/matches and send bounded `match.input` intents. Matchmaking clients receive `match.found`; private-room subscribers receive `room.match_started`.
 
 ## Match authority
-The server owns turn order, pen state, collision simulation, knockout outcomes, score, match completion and rewards. Clients submit only a flick intent (`offset`, `dx`, `dz`); they cannot submit positions, scores or a winner. The server uses the extracted physics module and the same movement/collision constants. Online pens currently use the neutral baseline mass/power profile; per-player selected-pen synchronization is not yet connected.
+The server owns turn order, pen state, collision simulation, knockout outcomes, score, match completion and rewards. Clients submit only a flick intent (`offset`, `dx`, `dz`); they cannot submit positions, scores or a winner. The server uses the extracted physics module and the same movement/collision constants. Each match snapshots the player's selected pen ID and its server-owned mass/power values. Clients cannot submit or override these stats.
 
 ## Reconnection and process model
 A reconnecting player authenticates again through Discord and subscribes to the room/match. The server restores the same seat and sends a fresh snapshot. Disconnected seats are reserved for 30 seconds; after that, the authoritative runtime eliminates that disconnected pen. The live runtime is process-local; a full authoritative snapshot is written to PostgreSQL approximately once per second while a shot is moving. On restart, the service restores the latest valid snapshot and places connected players into a fresh 30-second reconnect grace window. Matches without a usable snapshot are safely aborted and their rooms reopened. This can roll state back by up to roughly one second. Multi-instance WebSocket fanout and shared runtime coordination are not implemented.
