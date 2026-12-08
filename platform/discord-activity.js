@@ -19,11 +19,11 @@ async function initialize(config){
  });
  if(!response.ok)throw new Error("Discord token exchange failed ("+response.status+").");
  const payload=await response.json();
- if(!payload||typeof payload.access_token!=="string"||!payload.access_token)throw new Error("Token endpoint returned no access token.");
+ if(!payload||typeof payload.access_token!=="string"||!payload.access_token||typeof payload.session_token!=="string"||!payload.session_token)throw new Error("Token endpoint returned incomplete authentication material.");
  const auth=await sdk.commands.authenticate({access_token:payload.access_token});
  if(!auth||!auth.user||!auth.user.id)throw new Error("Discord authentication returned no user identity.");
  // Do not persist the Discord access token in localStorage or expose it to game saves.
- const session=Object.freeze({user:Object.freeze({id:String(auth.user.id),username:String(auth.user.username||"Player"),avatar:auth.user.avatar||null}),scopes:Array.isArray(auth.scopes)?auth.scopes.slice():[]});
+ const session=Object.freeze({user:Object.freeze({id:String(auth.user.id),username:String(auth.user.username||"Player"),avatar:auth.user.avatar||null}),scopes:Array.isArray(auth.scopes)?auth.scopes.slice():[],sessionToken:payload.session_token,expiresIn:Number(payload.expiresIn)||7200});
  root.PEN_DISCORD_SESSION=session;
  return Object.freeze({status:"authenticated",session,sdk});
 }
