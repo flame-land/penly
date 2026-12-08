@@ -1,0 +1,71 @@
+# Backend Deployment
+
+## Runtime
+- Node.js 20+
+- PostgreSQL 14+
+- WebSocket support on the public API origin
+- One application process for the current in-memory authoritative match runtime
+
+## Environment
+Required server-only variables:
+- `DATABASE_URL`: private PostgreSQL connection string.
+- `SESSION_SIGNING_KEY`: random secret of at least 32 characters.
+- `DISCORD_CLIENT_ID`: Discord application ID.
+- `DISCORD_CLIENT_SECRET`: Discord application secret.
+- `ALLOWED_ORIGINS`: comma-separated exact HTTPS origins for the Activity client.
+Optional:
+- `PORT` (default 3000)
+- `DISCORD_REDIRECT_URI` (default `https://127.0.0.1`)
+- `SESSION_TTL_SECONDS` (default 7200)
+- `ROOM_TTL_SECONDS` (default 21600)
+- `PUBLIC_API_ORIGIN` (used to construct invite/share links in future clients)
+
+Never commit secrets or put them in browser configuration.
+
+## Database setup
+Apply migrations in order:
+1. `server/migrations/001_initial_schema.sql`
+2. `server/migrations/002_seed_pen_catalog.sql`
+3. `server/migrations/003_rooms_and_matchmaking.sql`
+
+The service does not automatically run schema migrations at boot. Apply them using a trusted migration process before starting the API.
+
+## API surface
+- `POST /api/discord/token`: exchange Activity authorization code, verify Discord user identity, create/load internal player, return short-lived Pen Fight session.
+- `GET /v1/me`: authenticated profile, wallet ledger balance and owned pens.
+- `GET /v1/pens`: public enabled pen catalogue.
+- `POST /v1/rooms`: create private room and one-time invite code.
+- `POST /v1/rooms/join`: join with invite code.
+- `GET /v1/rooms/:id`: member-only room snapshot.
+- `POST /v1/rooms/:id/ready`: update own ready state.
+- `POST /v1/rooms/:id/settings`: host-only mode/capacity update.
+- `POST /v1/rooms/:id/invite/rotate`: host rotates invite code.
+- `POST /v1/rooms/:id/start`: host starts when player count and ready checks pass.
+- `POST /v1/rooms/:id/leave`: leave lobby and transfer host deterministically.
+- `POST /v1/matchmaking/join`, `POST /v1/matchmaking/leave`: public duel/FFA queue.
+- WebSocket `/ws`: authenticate with the first `auth` message, then subscribe to rooms/matches and send bounded `match.input` intents.
+
+## Match authority
+The server owns turn order, pen state, collision simulation, knockout outcomes, score, match completion and rewards. Clients submit only a flick intent (`offset`, `dx`, `dz`); they cannot submit positions, scores or a winner. The server uses the extracted physics module and the same movement/collision constants. Online pens currently use the neutral baseline mass/power profile; per-player selected-pen synchronization is not yet connected.
+
+## Reconnection and process model
+A reconnecting player authenticates again through Discord and subscribes to the room/match. The server restores the same seat and sends a fresh snapshot. Disconnected seats are reserved for 30 seconds; after that, the authoritative runtime eliminates that disconnected pen. Current match state is in process memory and a periodic database snapshot is written for diagnostics. A process restart aborts unfinished matches and reopens affected rooms; seamless runtime recovery across restarts and multi-instance WebSocket fanout require a shared runtime store/pub-sub layer and are not claimed.
+
+## Security controls
+- Exact origin allowlist; no wildcard CORS.
+- HMAC-signed, expiring application sessions.
+- Discord identity fetched from Discord's API; client-supplied user IDs are ignored.
+- Parameterized SQL, transaction boundaries and server-side ownership checks.
+- High-entropy invite codes stored as SHA-256 hashes.
+- In-memory request rate limits; production multi-instance deployments need shared rate limiting.
+- WebSocket auth as first message; no session token in URL/query string.
+- Input bounds, turn ownership and server-only physics.
+- Never trust client-provided match results or rewards.
+
+## Operations and release blockers
+- Configure managed PostgreSQL backups and test restore.
+- Add shared rate limiting, distributed WebSocket fanout, metrics, alerts and log redaction.
+- Run external security review and dependency audit.
+- Configure the Discord Activity URL mapping and HTTPS hosting.
+- Validate 2–10 player load, low-end mobile frame pacing, browser/device matrix and mobile Discord Activity.
+- The service code and schema are committed, but no cloud service, database or Discord application has been provisioned by this repository change.
