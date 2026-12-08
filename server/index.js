@@ -100,6 +100,7 @@ async function finalizeMatch(result){
 }
 async function launchMatch(players,mode,roomId=null){
  const matchId=await transaction(async db=>{
+  await lockPlayers(db,players.map(p=>p.id));
   const id=await createMatchRecord(db,players,mode);
   if(roomId){const changed=await db.query("UPDATE rooms SET status='in_match',active_match_id=$2,updated_at=NOW() WHERE id=$1 AND status='open'",[roomId,id]);if(!changed.rowCount)throw httpError(409,"ROOM_NOT_OPEN");}
   return id;
