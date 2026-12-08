@@ -53,7 +53,6 @@ class MatchRuntime{
   if(this.phase==="aim"){
    const survivors=this.pens.filter(p=>!p.f);
    if(this.forfeited.size===this.players.length){this.abort();return this.snapshot();}
-   if(this.forfeited.size===this.players.length){this.abort();return this.snapshot();}
    if(survivors.length<=1){this.finishRound(survivors[0]&&survivors[0].playerId||null);return this.snapshot();}
    if(disconnected&&this.pens[this.turnIndex].f)this.turnIndex=nextActiveTurn(this.turnIndex,this.pens.map(p=>({eliminated:!!p.f})));
    if(disconnected)this.onUpdate(this.snapshot());
