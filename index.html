@@ -403,6 +403,7 @@ function handleOnlineEvent(event){
 window.PEN_GAME_ONLINE=Object.freeze({
  async initialize(options={}){
   if(!window.PEN_PLATFORM)throw new Error('PLATFORM_BRIDGE_NOT_LOADED');
+  onlineEventHandler=typeof options.onEvent==='function'?options.onEvent:()=>{};
   const platform=await window.PEN_PLATFORM.initialize(Object.assign({},options,{onEvent:handleOnlineEvent}));
   if(platform.status==='authenticated'){
    const catalogue=await platform.online.getPens();
