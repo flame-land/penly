@@ -17,7 +17,7 @@ async function initialize(config){
  if(!apiOrigin)throw new Error("API_ORIGIN_NOT_CONFIGURED");
  const tokenUrl=cfg.tokenEndpoint||new URL("/api/discord/token",apiOrigin).toString();
  const response=await fetch(tokenUrl,{
-  method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
+  method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",
   body:JSON.stringify({code})
  });
  if(!response.ok)throw new Error("Discord token exchange failed ("+response.status+").");
