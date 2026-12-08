@@ -41,6 +41,8 @@ test("ordered database migrations include account deletion support",()=>{
     "001_initial_schema.sql",
     "002_seed_pen_catalog.sql",
     "003_rooms_and_matchmaking.sql",
-    "004_account_deletion.sql"
+    "004_account_deletion.sql",
+    "005_selected_pen_stats.sql",
+    "006_match_pen_snapshots.sql"
   ]);
 });
