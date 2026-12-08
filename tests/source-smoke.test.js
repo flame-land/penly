@@ -36,7 +36,7 @@ test("platform bridge is loaded by web and Android builds without replacing the 
 });
 test("ordered database migrations include account deletion support",()=>{
   const dir="server/migrations";
-  const files=fs.readdirSync(dir).filter(name=>/^\\d{3}_[a-z0-9_-]+\\.sql$/i.test(name)).sort();
+  const files=fs.readdirSync(dir).filter(name=>/^\d{3}_[a-z0-9_-]+\.sql$/i.test(name)).sort();
   assert.deepEqual(files,[
     "001_initial_schema.sql",
     "002_seed_pen_catalog.sql",
