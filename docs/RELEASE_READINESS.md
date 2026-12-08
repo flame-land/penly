@@ -1,29 +1,38 @@
 # Pen Fight — Release Readiness
 
-## Built foundations
-- Versioned match rules and local profile adapter.
-- Documented Discord Activity and PostgreSQL persistence boundaries.
-- Initial SQL schema and 24-pen catalogue seed.
-- Pure match-core and adaptive arena modules with automated tests.
-- Capability-based device profile with conservative rendering recommendations.
-- CI workflow for deterministic tests.
+## Implemented
+- Original two-player physics extracted into a reusable module without changing its movement/collision coefficients.
+- Multi-pen pair collision loop.
+- Shared match, turn, arena and device-capability foundations.
+- Server-authoritative 2–10-player match runtime using the extracted physics module.
+- PostgreSQL migrations for profiles, inventory, match history, ledger, rooms, invites and matchmaking queue.
+- Discord authorization-code exchange and verified identity API.
+- HMAC-signed expiring application sessions.
+- Private party REST API, duel/FFA matchmaking queue, WebSocket transport and 30-second disconnect grace.
+- Transactional match finalization and idempotent winner coin grant.
+- Browser adapters for Discord SDK and online API.
+- Automated tests for match rules, physics, device profiles, turn logic and 10-player runtime simulation.
 
-## Not ready for public online release
-- No deployed backend, database, Discord OAuth exchange, WebSocket match server or session issuer.
-- No live parties, invites, matchmaking, reconnect implementation or server-owned rewards.
-- The existing renderer/physics still supports only two pens in a match.
-- Device capability tests are not real-device certification.
-- Security review, dependency audit, abuse controls, operational monitoring and backups remain outstanding.
+## Not ready for public release
+- No production Discord application, client ID, secret, URL mapping or redirect configuration has been supplied.
+- No PostgreSQL instance or backend host has been provisioned; migrations have not been applied to a live database.
+- Online lobby/match UI is not wired to the new browser adapters.
+- Runtime state is process-local; restart aborts active matches. Multi-instance coordination is not implemented.
+- No real-device 10-player performance test has been performed.
+- No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
+- No external penetration test, dependency audit, backup restore drill or privacy/deletion workflow is complete.
 
-## Release gates
-1. Extract and test the current physics without altering the established feel.
-2. Generalize the simulation to 2–10 pens and benchmark on low-tier mobile hardware.
-3. Deploy a backend with verified Discord identity, private PostgreSQL, session handling and rate limits.
-4. Implement server-authoritative rooms, invites, WebSocket transport and reconnect.
-5. Test transactional rewards, duplicate prevention, account deletion and data retention.
-6. Complete a dependency/secret/permission audit and external abuse/security review.
-7. Validate Android, iOS, desktop browsers and Discord Activity environments.
-8. Only then finalize the interface and public release checklist.
+## Required release gates
+1. Configure Discord Activity and HTTPS client/API hosting.
+2. Provision PostgreSQL, apply migrations and verify backups/restores.
+3. Connect lobby and match UI to `PEN_ONLINE_CLIENT`.
+4. Add shared runtime state/pub-sub and distributed rate limiting before horizontal scaling.
+5. Test party lifecycle, matchmaking, reconnection, simultaneous knockouts and reward idempotency under concurrency.
+6. Run 2–10 player load tests on low-, mid- and high-tier devices.
+7. Complete dependency/secret/permission audit and external security review.
+8. Publish privacy, retention, account deletion and support processes.
+9. Complete accessibility and cross-platform testing.
+10. Only then finalize the UI redesign and release.
 
 ## UI policy
-The final UI redesign remains deferred until the game rules, multiplayer behavior, device targets and release constraints are validated. No new UI has been introduced by the foundation work.
+The final visual redesign remains deferred. The server and client foundations do not replace the need for a complete, tested online interface.
