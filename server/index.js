@@ -83,8 +83,8 @@ async function finalizeMatch(result){
    await db.query("UPDATE player_profiles SET matches_played=matches_played+1,wins=wins+$2,losses=losses+$3,round_wins=round_wins+$4,updated_at=NOW() WHERE player_id=$1",[playerId,won?1:0,loss?1:0,score]);
    if(won)await db.query("INSERT INTO wallet_ledger(transaction_id,player_id,amount,reason,idempotency_key,match_id) VALUES($1,$2,10,'match_win',$3,$4) ON CONFLICT(idempotency_key) DO NOTHING",[crypto.randomUUID(),playerId,"match:"+result.matchId+":win:"+playerId,result.matchId]);
   }
+  await db.query("UPDATE room_members SET ready=FALSE WHERE room_id IN (SELECT id FROM rooms WHERE active_match_id=$1)",[result.matchId]);
   await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[result.matchId]);
-  await db.query("UPDATE room_members SET ready=FALSE WHERE room_id IN (SELECT id FROM rooms WHERE active_match_id IS NULL AND status='open')");
  });
  const runtime=runtimes.get(result.matchId);if(runtime)runtime.stop();
  broadcastMatch(result.matchId,"match.completed",{result});
@@ -117,10 +117,12 @@ async function handleApi(req,res,url){
   const user=await userRes.json();if(!/^\d{17,20}$/.test(String(user.id||"")))throw httpError(401,"INVALID_DISCORD_ID");
   const playerId=await transaction(async db=>{
    const id=crypto.randomUUID();
-   const p=await db.query("INSERT INTO players(id,discord_user_id) VALUES($1,$2) ON CONFLICT(discord_user_id) DO UPDATE SET last_seen_at=NOW() RETURNING id",[id,String(user.id)]);
+   const p=await db.query("INSERT INTO players(id,discord_user_id) VALUES($1,$2) ON CONFLICT(discord_user_id) DO UPDATE SET last_seen_at=NOW() RETURNING id",( [id,String(user.id)] ));
    const pid=p.rows[0].id;
    const display=String(user.global_name||user.username||"Player").slice(0,64);
    await db.query("INSERT INTO player_profiles(player_id,display_name,avatar_hash) VALUES($1,$2,$3) ON CONFLICT(player_id) DO UPDATE SET display_name=EXCLUDED.display_name,avatar_hash=EXCLUDED.avatar_hash,updated_at=NOW()",[pid,display,user.avatar||null]);
+   const owned=await db.query("SELECT 1 FROM player_pens WHERE player_id=$1 LIMIT 1",[pid]);
+   if(!owned.rowCount){const starter=await db.query("SELECT pen_id FROM pens WHERE enabled=TRUE ORDER BY random() LIMIT 1");if(starter.rowCount)await db.query("INSERT INTO player_pens(player_id,pen_id,unlock_source) VALUES($1,$2,'starter') ON CONFLICT DO NOTHING",[pid,starter.rows[0].pen_id]);}
    return pid;
   });
   return json(res,200,{access_token:token.access_token,session_token:sessionToken(playerId,String(user.id)),player:{id:playerId,displayName:String(user.global_name||user.username||"Player"),avatar:user.avatar||null},expiresIn:SESSION_TTL});
@@ -137,6 +139,11 @@ async function handleApi(req,res,url){
    pool.query("SELECT pen_id FROM player_pens WHERE player_id=$1 ORDER BY unlocked_at",[playerId])
   ]);
   return json(res,200,{profile:p.rows[0],inkCoins:Number(coins.rows[0].balance),ownedPens:pens.rows.map(x=>x.pen_id)});
+ }
+ if(req.method==="GET"&&url.pathname==="/v1/me/matches"){
+  const limit=Math.max(1,Math.min(50,Number(url.searchParams.get("limit")||20)));
+  const r=await pool.query("SELECT m.id,m.mode,m.status,m.winner_player_id,m.started_at,m.completed_at,mp.result,mp.score_for FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 ORDER BY m.started_at DESC LIMIT $2",[playerId,limit]);
+  return json(res,200,{matches:r.rows});
  }
  if(req.method==="POST"&&url.pathname==="/v1/rooms"){
   const b=await body(req),mode=b.mode==="ffa"?"ffa":"duel",max=Number(b.maxPlayers||(mode==="duel"?2:10));
