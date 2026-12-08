@@ -237,7 +237,7 @@ async function handleApi(req,res,url){
    await db.query("INSERT INTO matchmaking_queue(player_id,mode) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET mode=EXCLUDED.mode,queued_at=NOW()",[playerId,mode]);
    const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2 FOR UPDATE OF q",[mode,mode==="duel"?2:10]);
    const min=mode==="duel"?2:3;if(q.rowCount<min)return null;
-   const players=q.rows.map(x=>({id:x.player_id,name:x.display_name}));const id=await createMatchRecord(db,players,mode);
+   const players=q.rows.map(x=>({id:x.player_id,name:x.display_name}));await lockPlayers(db,players.map(x=>x.id));const id=await createMatchRecord(db,players,mode);
    await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);return {id,players};
   });
   if(!match)return json(res,202,{status:"queued",mode});
@@ -302,8 +302,11 @@ wss.on("connection",ws=>{
  ws.on("close",()=>{
   clearTimeout(timeout);peers.delete(peer);
   if(peer.playerId){
-   pool.query("UPDATE room_members SET connected=FALSE,disconnected_at=NOW() WHERE player_id=$1 AND room_id=$2",[peer.playerId,peer.roomId]).catch(()=>{});
-   for(const rt of runtimes.values())rt.setConnected(peer.playerId,false);
+   const stillConnected=[...peers].some(other=>other!==peer&&other.playerId===peer.playerId);
+   if(!stillConnected){
+    if(peer.roomId)pool.query("UPDATE room_members SET connected=FALSE,disconnected_at=NOW() WHERE player_id=$1 AND room_id=$2",[peer.playerId,peer.roomId]).catch(()=>{});
+    for(const rt of runtimes.values())rt.setConnected(peer.playerId,false);
+   }
    if(peer.roomId)roomSnapshot(pool,peer.roomId).then(room=>broadcastRoom(peer.roomId,"room.state",{room})).catch(()=>{});
   }
  });
