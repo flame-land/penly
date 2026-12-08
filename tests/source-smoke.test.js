@@ -21,3 +21,10 @@ test("device capability profile is wired into renderer setup",()=>{
   assert.match(html,/PEN_DEVICE_COMPAT\.detect\(\)/);
   assert.match(html,/ren\.setPixelRatio\(deviceProfile\.renderer\.pixelRatio\)/);
 });
+
+test("server runtime and authentication source parse",()=>{
+  for(const path of ["server/index.js","server/session.js","server/match-runtime.js","platform/online-client.js","platform/discord-activity.js"]){
+    const source=fs.readFileSync(path,"utf8");
+    assert.doesNotThrow(()=>new vm.Script(source,{filename:path}),path+" must parse");
+  }
+});
