@@ -71,6 +71,7 @@ button{font:inherit;cursor:pointer}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="game-data.js"></script>
 <script src="game-rules.js"></script>
+<script src="player-profile.js"></script>
 <script src="pen-renderer.js"></script>
 <script>
 const errs=[];function showErr(m){errs.push(String(m));let e=document.getElementById('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;bottom:64px;z-index:99;background:#7a1f1f;color:#fff;font:12px monospace;padding:8px;border-radius:4px;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='Error: '+errs.slice(-3).join(' | ');}
@@ -251,6 +252,7 @@ const moving=()=>pens.some(p=>!p.f&&(p.vx||p.vz||p.w||p.y>0||p.vy>0));
 function resolve(){const l=pens.map(p=>p.f);slow=1;cut('');if(l[0]&&l[1])return resetRound("Both fell off. Replay.");
  const w=l[1]?0:1;score[w]++;winner=w;
  if(score[w]>=currentRules.targetScore){phase='over';sfx('win');cheer=3;let ti,sm,nx='Rematch';
+   const matchAt=Date.now();if(mode==='duo'){PEN_PROFILES.recordMatch({playerId:'local-player-1',displayName:'Player 1',result:w===0?'win':'loss',opponent:'Player 2',mode,scoreFor:score[0],scoreAgainst:score[1],at:matchAt});PEN_PROFILES.recordMatch({playerId:'local-player-2',displayName:'Player 2',result:w===1?'win':'loss',opponent:'Player 1',mode,scoreFor:score[1],scoreAgainst:score[0],at:matchAt});}else{PEN_PROFILES.recordMatch({playerId:'local-player',displayName:'Player',result:w===0?'win':'loss',opponent:opp,mode,scoreFor:score[0],scoreAgainst:score[1],at:matchAt});}
   if(mode==='duo'){ti='Player '+(w+1)+' wins';sm='Winner keeps the pen';}
   else if(w===0){won++;const ch=opp==='Trimax',reward=CH.indexOf(pens[1].ch);ti=ch?'Champion':'Victory';if(currentRules.rewards.unlockOpponentPen&&!ch&&reward>=0&&!owned.has(reward)){owned.add(reward);sm='Unlocked '+CH[reward].n;refreshCollection();}else{sm=ch?'You beat the whole bench':'You defeated '+opp;}if(currentRules.rewards.winInkCoins>0){coins=Math.min(Number.MAX_SAFE_INTEGER,coins+currentRules.rewards.winInkCoins);sm+=' · +'+currentRules.rewards.winInkCoins+' Ink Coins';}if(currentRules.rewards.collectionCompleteBonus>0&&owned.size===CH.length&&!collectionBonusClaimed){coins=Math.min(Number.MAX_SAFE_INTEGER,coins+currentRules.rewards.collectionCompleteBonus);collectionBonusClaimed=true;sm+=' · Collection complete +'+currentRules.rewards.collectionCompleteBonus+' bonus';}nx=ch?'Play again':'Next opponent';seat=ch?0:seat+1;save();}
   else{ti='Defeated';sm=opp+' keeps your pen';}
