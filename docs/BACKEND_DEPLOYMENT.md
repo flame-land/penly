@@ -70,7 +70,7 @@ A reconnecting player authenticates again through Discord and subscribes to the 
 
 ## Client integration boundary
 
-`platform/pen-platform.js` exposes `PEN_PLATFORM.initialize()` and `PEN_PLATFORM.createOnlineClient()` without prescribing the screen design. After authentication, the UI should connect the returned online client, subscribe to the selected room/match, react to `match.found` and `room.match_started`, and send only flick intents. The existing local renderer remains a local two-player renderer; no online snapshot-to-3D-renderer adapter is claimed.
+The UI-facing `PEN_GAME_ONLINE.initialize()` calls the Discord/platform bootstrap, obtains the authenticated internal player ID and pen catalogue, and attaches the online client to the 3D renderer. It exposes `queue("duel"|"ffa")`, `createParty(settings)`, `joinParty(inviteCode)`, `subscribeRoom(roomId)`, `setReady(roomId, ready)`, `startParty(roomId)`, and `leaveParty(roomId)`. The renderer consumes authoritative 2–10-player snapshots and sends bounded flick intents; it does not run local physics during online matches. The existing local modes remain unchanged. This is a renderer/platform integration layer, not a finished lobby or menu UI.
 
 ## Operations and release blockers
 - Configure managed PostgreSQL backups and test restore.
