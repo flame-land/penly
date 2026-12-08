@@ -6,6 +6,7 @@ CREATE TABLE rooms (
   max_players SMALLINT NOT NULL CHECK (max_players BETWEEN 2 AND 10),
   status VARCHAR(16) NOT NULL CHECK (status IN ('open','locked','in_match','closed')),
   invite_code_hash CHAR(64) NOT NULL UNIQUE,
+  active_match_id UUID REFERENCES matches(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL
