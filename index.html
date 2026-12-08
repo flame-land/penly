@@ -119,7 +119,8 @@ function buildDesk(w,d,x,z,ry){const g=new THREE.Group(),mk=(geo,m,px,py,pz)=>{c
  mk(new THREE.BoxGeometry(w-.8,.3,d-.8),edgeM,0,-.55,0);
  for(const sx of[-1,1])for(const sz of[-1,1])mk(new THREE.CylinderGeometry(.09,.09,-FY-.4,16),steel,sx*(w/2-.4),(FY-.4)/2-.2,sz*(d/2-.4));
  g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g);return g;}
-const BASE_ARENA=PEN_ARENA_LAYOUT.getArenaSpec(2);\nbuildDesk(BASE_ARENA.width,BASE_ARENA.depth,0,0,0);buildDesk(5,3.4,-10,-1,.25);buildDesk(5,3.4,10,1,-.3);buildDesk(5,3.4,-9,-8,.05);buildDesk(5,3.4,9,-9,-.1);
+const BASE_ARENA=PEN_ARENA_LAYOUT.getArenaSpec(2);
+buildDesk(BASE_ARENA.width,BASE_ARENA.depth,0,0,0);buildDesk(5,3.4,-10,-1,.25);buildDesk(5,3.4,10,1,-.3);buildDesk(5,3.4,-9,-8,.05);buildDesk(5,3.4,9,-9,-.1);
 // classroom shell
 const wallM=M({color:0x9aa58a,roughness:.9}),flM=M({map:floorT,roughness:.3}),pn=(w,h,m,x,y,z,rx,ry)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,0);o.receiveShadow=true;scene.add(o);return o;};
 pn(60,60,flM,0,FY,0,-Math.PI/2);pn(60,60,wallM,0,12,0,Math.PI/2);
