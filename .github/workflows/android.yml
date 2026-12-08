@@ -27,6 +27,7 @@ jobs:
           mkdir -p www/physics www/shared
           cp physics/pen-physics.js www/physics/pen-physics.js
           cp shared/arena-layout.js www/shared/arena-layout.js
+          cp shared/turn-control.js www/shared/turn-control.js
           cp pen-renderer.js www/pen-renderer.js
           curl -L https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
