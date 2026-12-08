@@ -75,6 +75,7 @@ button{font:inherit;cursor:pointer}
 <script src="platform/device-compat.js"></script>
 <script src="physics/pen-physics.js"></script>
 <script src="shared/arena-layout.js"></script>
+<script src="platform/discord-activity.js"></script>
 <script src="pen-renderer.js"></script>
 <script>
 const errs=[];function showErr(m){errs.push(String(m));let e=document.getElementById('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;bottom:64px;z-index:99;background:#7a1f1f;color:#fff;font:12px monospace;padding:8px;border-radius:4px;max-height:30vh;overflow:auto';document.body.appendChild(e);}e.textContent='Error: '+errs.slice(-3).join(' | ');}
