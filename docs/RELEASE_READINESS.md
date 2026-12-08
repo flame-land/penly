@@ -18,7 +18,7 @@
 ## Not ready for public release
 - No production Discord application, client ID, secret, URL mapping or redirect configuration has been supplied.
 - No PostgreSQL instance or backend host has been provisioned; migrations have not been applied to a live database.
-- The platform bridge and pen-selection API are loaded, but lobby/match UI is not wired to them. The local renderer still simulates only two players.
+- The online 2–10-player snapshot/flick path is connected to the 3D renderer, but the lobby, party and matchmaking controls still need their final UI. Local modes remain two-player.
 - Runtime is process-local with PostgreSQL snapshots and restart recovery; a restart can roll back up to roughly one second, and matches without a valid snapshot are aborted. Run one backend process only; multi-instance coordination is not implemented.
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
