@@ -39,4 +39,5 @@ function create({getPens,getBounds,getShake,setShake,onHit,sfx}){
  return Object.freeze({collide,step,moving});
 }
 root.PEN_PHYSICS=Object.freeze({create});
+if(typeof module!=="undefined"&&module.exports)module.exports=root.PEN_PHYSICS;
 })(typeof window!=="undefined"?window:globalThis);
