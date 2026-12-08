@@ -337,6 +337,7 @@ function updPan(rd){if(phase==='aim'&&grabs.size){const rt=new V3(1,0,0).applyQu
   pan.x+=(rt.x*panV.ex-up.x*panV.ey)*8*rd;pan.z+=(rt.z*panV.ex-up.z*panV.ey)*8*rd;pan.x=Math.max(-TW/2-1,Math.min(TW/2+1,pan.x));pan.z=Math.max(-TD/2,Math.min(TD/2,pan.z));}
  else{pan.x*=Math.exp(-5*rd);pan.z*=Math.exp(-5*rd);}}
 function tick(n){if(document.hidden){last=n;return;}fps+=(1/Math.max((n-last)/1000,.002)-fps)*.05;const rd=Math.max(0,Math.min(.033,(n-last)/1000));last=n;if(!onlineMode&&phase!=='menu'&&pens.length)update(rd);if(!onlineMode&&(phase==='move'||phase==='ko')&&rec.length<900)rec.push(pens.map(p=>[p.x,p.z,p.a,p.y,p.tilt]));updPan(rd);fx(rd);if(AC&&!onlineMode)scrape((phase==='move'||phase==='ko')?Math.max(0,...pens.filter(p=>!p.f).map(p=>Math.hypot(p.vx,p.vz))):0);
+ if(onlineMode){const k=1-Math.exp(-22*rd);for(const p of pens)if(p.netTarget){p.x+=(p.netTarget.x-p.x)*k;p.z+=(p.netTarget.z-p.z)*k;p.a+=(p.netTarget.a-p.a)*k;p.y+=(p.netTarget.y-p.y)*k;p.tilt+=(p.netTarget.tilt-p.tilt)*k;}}
  for(const p of pens){p.g.visible=phase!=='menu';p.g.position.set(p.x,.14+p.y,p.z);p.g.rotation.y=-p.a;p.p.rotation.z=p.tilt;p.blob.visible=phase!=='menu'&&!p.f;p.blob.position.set(p.x,.012,p.z);p.blob.rotation.y=-p.a;}
  const show=phase==='aim'&&(onlineMode?onlineTurnPlayerId===onlinePlayerId:(turn===0||mode==='duo'))&&pens.length>0;
  halo.visible=show;if(show){const p=pens[turn];halo.position.set(p.x,.03,p.z);halo.rotation.y=-p.a;}
@@ -392,6 +393,7 @@ function handleOnlineEvent(event){
   if(event.snapshot)applyOnlineSnapshot(event.snapshot);
   else if(onlineClient)try{onlineClient.subscribeMatch(event.matchId);}catch(e){showErr(e.message);}
  }
+ if(event.type==='error'&&onlineClient&&onlineMatchId&&['NOT_YOUR_TURN','INPUT_OUT_OF_BOUNDS','STALE_SEQUENCE','MATCH_NOT_SUBSCRIBED'].includes(event.code)){phase='aim';try{onlineClient.subscribeMatch(onlineMatchId);}catch{}}
  if(event.type==='match.completed'){
   phase='over';const winnerId=event.result&&event.result.winnerId;
   const winner=onlineRosterKey&&pens.find(p=>p.playerId===winnerId);
