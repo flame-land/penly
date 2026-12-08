@@ -28,6 +28,7 @@ jobs:
           cp platform/discord-activity.js www/platform/discord-activity.js
           cp platform/discord-sdk.bundle.js www/platform/discord-sdk.bundle.js
           cp platform/online-client.js www/platform/online-client.js
+          cp platform/pen-platform.js www/platform/pen-platform.js
           mkdir -p www/physics www/shared
           cp physics/pen-physics.js www/physics/pen-physics.js
           cp shared/arena-layout.js www/shared/arena-layout.js
