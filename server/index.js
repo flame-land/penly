@@ -155,6 +155,8 @@ async function handleApi(req,res,url){
   return json(res,200,{matches:r.rows});
  }
  if(req.method==="POST"&&url.pathname==="/v1/rooms"){
+  rateLimit("room-create:"+playerId,5,3600000);
+  const active=await pool.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);if(active.rowCount)throw httpError(409,"MATCH_ALREADY_ACTIVE");
   const b=await body(req),mode=b.mode==="ffa"?"ffa":"duel",max=Number(b.maxPlayers||(mode==="duel"?2:10));
   if(!Number.isInteger(max)||max<2||max>10||mode==="duel"&&max!==2||mode==="ffa"&&max<3)throw httpError(400,"INVALID_ROOM_SETTINGS");
   const id=crypto.randomUUID(),code=inviteCode(),expires=new Date(Date.now()+ROOM_TTL*1000);
@@ -189,6 +191,7 @@ async function handleApi(req,res,url){
    const snapshot=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room:snapshot});return json(res,200,{room:snapshot});
   }
   if(req.method==="POST"&&action==="invite/rotate"){
+   rateLimit("invite-rotate:"+playerId,5,3600000);
    const b=await pool.query("SELECT host_player_id FROM rooms WHERE id=$1 AND status='open'",[roomId]);if(!b.rowCount||b.rows[0].host_player_id!==playerId)throw httpError(403,"HOST_ONLY");
    const code=inviteCode();await pool.query("UPDATE rooms SET invite_code_hash=$2,updated_at=NOW() WHERE id=$1",[roomId,hash(code)]);return json(res,200,{inviteCode:code});
   }
@@ -225,7 +228,9 @@ async function handleApi(req,res,url){
  }
  if(req.method==="POST"&&url.pathname==="/v1/matchmaking/join"){
   const b=await body(req),mode=b.mode==="ffa"?"ffa":"duel";
+  rateLimit("matchmaking:"+playerId,6,60000);
   const match=await transaction(async db=>{
+   const active=await db.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);if(active.rowCount)throw httpError(409,"MATCH_ALREADY_ACTIVE");
    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",["penfight_queue_"+mode]);
    await db.query("INSERT INTO matchmaking_queue(player_id,mode) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET mode=EXCLUDED.mode,queued_at=NOW()",[playerId,mode]);
    const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 ORDER BY q.queued_at LIMIT $2 FOR UPDATE OF q",[mode,mode==="duel"?2:10]);
