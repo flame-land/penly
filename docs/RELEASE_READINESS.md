@@ -11,13 +11,13 @@
 - Private party REST API, duel/FFA matchmaking queue, WebSocket transport and 30-second disconnect grace.
 - Transactional match finalization and idempotent winner coin grant.
 - Browser adapters for Discord SDK and online API, plus a UI-independent platform bridge.
-- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.
+- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.\n- Owned pen selection sync, server-owned pen balance stats, and match-time pen stat snapshots.
 - Automated tests for match rules, physics, device profiles, turn logic and 10-player runtime simulation.
 
 ## Not ready for public release
 - No production Discord application, client ID, secret, URL mapping or redirect configuration has been supplied.
 - No PostgreSQL instance or backend host has been provisioned; migrations have not been applied to a live database.
-- The platform bridge is loaded, but lobby/match UI is not wired to it. The local renderer still simulates only two players.
+- The platform bridge and pen-selection API are loaded, but lobby/match UI is not wired to them. The local renderer still simulates only two players.
 - Runtime is process-local with PostgreSQL snapshots and restart recovery; a restart can roll back up to roughly one second, and matches without a valid snapshot are aborted. Run one backend process only; multi-instance coordination is not implemented.
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
@@ -29,7 +29,7 @@
 2. Provision PostgreSQL, run `npm run migrate`, and verify backups/restores.
 3. Resolve the remaining SDK/Zod dependency advisories or replace the SDK with a compatible verified release; rerun the audit.
 4. Connect lobby, parties, matchmaking and match UI to `PEN_PLATFORM`.
-5. Connect authoritative snapshots and inputs to the 3D renderer without changing physics coefficients.
+5. Connect authoritative snapshots and inputs to the 3D renderer without changing physics coefficients; verify selected-pen rendering and stat display.
 6. Verify snapshot recovery and restore behavior against a live PostgreSQL instance; add shared state/pub-sub before multi-instance scaling.
 7. Test room lifecycle, matchmaking, reconnection, account deletion and reward idempotency under concurrency.
 8. Run 2–10 player load tests on real low-, mid- and high-tier devices.
