@@ -70,8 +70,7 @@ function startRuntime(matchId,players,mode){
  const runtime=new MatchRuntime({matchId,players,mode,onUpdate:snapshot=>{
    broadcastMatch(matchId,"match.snapshot",{snapshot});
    if(snapshot.serverTick%60===0)pool.query("INSERT INTO match_runtime_snapshots(match_id,snapshot,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(match_id) DO UPDATE SET snapshot=EXCLUDED.snapshot,updated_at=NOW()",[matchId,JSON.stringify(snapshot)]).catch(()=>{});
- },onComplete:result=>finalizeMatch(result).catch(err=>process.stderr.write("match finalize failed: "+err.code+"
-"))});
+ },onComplete:result=>finalizeMatch(result).catch(err=>process.stderr.write("match finalize failed: "+err.code+"\\n"))});
  runtimes.set(matchId,runtime);runtime.start();broadcastMatch(matchId,"match.started",{snapshot:runtime.snapshot()});return runtime;
 }
 async function finalizeMatch(result){
@@ -281,8 +280,7 @@ async function boot(){
  // In-memory match runtimes cannot survive a process restart. Abort them safely; no client may resume stale state.
  await pool.query("UPDATE matches SET status='aborted' WHERE status='active'");
  await pool.query("UPDATE rooms SET status='open',updated_at=NOW() WHERE status='in_match'");
- server.listen(PORT,()=>process.stdout.write("Pen Fight API listening on "+PORT+"
-"));
+ server.listen(PORT,()=>process.stdout.write("Pen Fight API listening on "+PORT+"\\n"));
 }
 if(require.main===module)boot().catch(err=>{process.stderr.write("startup failed: "+err.message+"
 ");process.exit(1);});
