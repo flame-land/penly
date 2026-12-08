@@ -9,7 +9,7 @@ async function migrate(){
  const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="require"?{rejectUnauthorized:true}:undefined,max:1});
  const client=await pool.connect();
  try{
-  await client.query("SELECT pg_advisory_lock($1)",[73492106]);
+  await client.query("SELECT pg_advisory_lock($1::bigint)",[73492106]);
   await client.query("CREATE TABLE IF NOT EXISTS schema_migrations(version VARCHAR(32) PRIMARY KEY, name VARCHAR(255) NOT NULL, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   const dir=path.join(__dirname,"migrations");
   const files=fs.readdirSync(dir).filter(name=>/^\d{3}_[a-z0-9_-]+\.sql$/i.test(name)).sort();
@@ -31,7 +31,7 @@ async function migrate(){
   }
   process.stdout.write("Database schema is current.\n");
  }finally{
-  try{await client.query("SELECT pg_advisory_unlock($1)",[73492106]);}catch{}
+  try{await client.query("SELECT pg_advisory_unlock($1::bigint)",[73492106]);}catch{}
   client.release();await pool.end();
  }
 }
