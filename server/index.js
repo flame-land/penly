@@ -48,7 +48,7 @@ function sessionToken(playerId,discordUserId){return sign({playerId,discordUserI
 function send(ws,type,data={}){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}));}
 function broadcastRoom(roomId,type,data){for(const p of peers)if(p.roomId===roomId)send(p.ws,type,data);}
 function broadcastMatch(matchId,type,data){for(const p of peers)if(p.matchId===matchId)send(p.ws,type,data);}
-function broadcastRoomMatch(roomId,matchId,arena){for(const p of peers)if(p.roomId===roomId){p.matchId=matchId;send(p.ws,"room.match_started",{matchId,arena});}}
+function broadcastRoomMatch(roomId,matchId,runtime){for(const p of peers)if(p.roomId===roomId){p.matchId=matchId;send(p.ws,"room.match_started",{matchId,arena:runtime.arena,snapshot:runtime.snapshot()});}}
 function notifyMatchFound(players,matchId,runtime){for(const player of players){for(const p of peers)if(p.playerId===player.id){p.matchId=matchId;send(p.ws,"match.found",{matchId,snapshot:runtime.snapshot()});}}}
 async function roomSnapshot(db,roomId){
  const r=await db.query("SELECT r.id,r.host_player_id,r.mode,r.max_players,r.status,r.expires_at,m.player_id,m.seat,m.ready,m.connected,p.display_name FROM rooms r JOIN room_members m ON m.room_id=r.id JOIN player_profiles p ON p.player_id=m.player_id WHERE r.id=$1 ORDER BY m.seat",[roomId]);
@@ -108,7 +108,7 @@ async function launchMatch(players,mode,roomId=null){
   return id;
  });
  const runtime=startRuntime(matchId,players,mode);
- if(roomId)broadcastRoomMatch(roomId,matchId,runtime.arena);
+ if(roomId)broadcastRoomMatch(roomId,matchId,runtime);
  return {matchId,snapshot:runtime.snapshot()};
 }
 async function handleApi(req,res,url){
@@ -242,7 +242,7 @@ async function handleApi(req,res,url){
     return {matchId,players,mode:room.mode};
    });
    const runtime=startRuntime(prepared.matchId,prepared.players,prepared.mode);
-   broadcastRoomMatch(roomId,prepared.matchId,runtime.arena);
+   broadcastRoomMatch(roomId,prepared.matchId,runtime);
    return json(res,201,{matchId:prepared.matchId,snapshot:runtime.snapshot(),arena:getArenaSpec(prepared.players.length)});
   }
   if(req.method==="POST"&&action==="leave"){
