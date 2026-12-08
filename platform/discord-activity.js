@@ -13,7 +13,10 @@ async function initialize(config){
   client_id:cfg.applicationId,response_type:"code",state:makeState(),prompt:"none",scope:["identify"]
  });
  if(!code)throw new Error("Discord authorization did not return a code.");
- const response=await fetch(cfg.tokenEndpoint||"/api/discord/token",{
+ const apiOrigin=String(cfg.apiOrigin||root.PEN_FIGHT_API_ORIGIN||(root.location&&root.location.origin)||"").replace(/\/$/,"");
+ if(!apiOrigin)throw new Error("API_ORIGIN_NOT_CONFIGURED");
+ const tokenUrl=cfg.tokenEndpoint||new URL("/api/discord/token",apiOrigin).toString();
+ const response=await fetch(tokenUrl,{
   method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
   body:JSON.stringify({code})
  });
