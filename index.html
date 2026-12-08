@@ -186,7 +186,7 @@ function resetRound(msg){let n=0;const f=Math.random()<.5?1:-1;
  do{pens.forEach((p,i)=>{const s=i?-f:f;Object.assign(p,{x:(Math.random()-.5)*(TW-3.2),z:s*(1.6+Math.random()*(TD/2-2.9)),a:Math.random()*6.283});});}
  while((Math.hypot(pens[0].x-pens[1].x,pens[0].z-pens[1].z)<3||!pens.every(p=>Math.abs(p.x)+Math.abs(Math.cos(p.a))*1.3<TW/2-.3&&Math.abs(p.z)+Math.abs(Math.sin(p.a))*1.3<TD/2-.3))&&++n<80);
  for(const p of pens)Object.assign(p,{vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,th:0,stun:0,skip:false});clearStains();rec=[];
- phase='aim';first=PEN_TURN_CONTROL.nextTurnIndex(first,pens.length);turn=first;timer=0;still=0;slow=1;ui(turnMsg(msg));}
+ phase='aim';first=PEN_TURN_CONTROL.nextActiveTurn(first,pens.map(p=>({eliminated:!!p.f})));turn=first;timer=0;still=0;slow=1;ui(turnMsg(msg));}
 function begin(){if(!owned.has(sel))sel=[...owned][0];const pc=CH[sel],unowned=CH.map((c,i)=>i).filter(i=>!owned.has(i)),fallback=CH.map((c,i)=>i).filter(i=>i!==sel),opponentIndex=unowned.length?unowned[Math.floor(Math.random()*unowned.length)]:fallback[Math.floor(Math.random()*fallback.length)],oc=(mode==='bench'&&seat>=11)?BOSS:CH[opponentIndex];
  opp=mode==='duo'?'Player 2':(seat>=11?'Trimax':NAMES[seat]);
  pens.forEach(p=>{scene.remove(p.g);scene.remove(p.blob);});pens=[mkPen(pc),mkPen(oc)];score=[0,0];first=Math.random()<.5?1:0;$('menu').style.display='none';$('nx').style.display='none';resetRound();phase='intro';introT=0;ui('');}
@@ -245,8 +245,11 @@ const physicsEngine=PEN_PHYSICS.create({
 const collide=physicsEngine.collide;
 const step=physicsEngine.step;
 const moving=physicsEngine.moving;
-function resolve(){const l=pens.map(p=>p.f);slow=1;cut('');if(l[0]&&l[1])return resetRound("Both fell off. Replay.");
- const w=l[1]?0:1;score[w]++;winner=w;
+function resolve(){slow=1;cut('');
+ const outcome=PEN_TURN_CONTROL.resolveKnockout(pens.map((p,i)=>({id:String(i),eliminated:!!p.f})));
+ if(outcome.status==='draw')return resetRound("Both fell off. Replay.");
+ if(outcome.status==='continue'){turn=PEN_TURN_CONTROL.nextActiveTurn(turn,pens.map(p=>({eliminated:!!p.f})));phase='aim';ui(turnMsg());return;}
+ const w=Number(outcome.winnerId);score[w]++;winner=w;
  if(score[w]>=currentRules.targetScore){phase='over';sfx('win');cheer=3;let ti,sm,nx='Rematch';
    const matchAt=Date.now();if(mode==='duo'){PEN_PROFILES.recordMatch({playerId:'local-player-1',displayName:'Player 1',result:w===0?'win':'loss',opponent:'Player 2',mode,scoreFor:score[0],scoreAgainst:score[1],at:matchAt});PEN_PROFILES.recordMatch({playerId:'local-player-2',displayName:'Player 2',result:w===1?'win':'loss',opponent:'Player 1',mode,scoreFor:score[1],scoreAgainst:score[0],at:matchAt});}else{PEN_PROFILES.recordMatch({playerId:'local-player',displayName:'Player',result:w===0?'win':'loss',opponent:opp,mode,scoreFor:score[0],scoreAgainst:score[1],at:matchAt});}
   if(mode==='duo'){ti='Player '+(w+1)+' wins';sm='Winner keeps the pen';}
@@ -258,7 +261,7 @@ function update(rd){const dt=rd*slow;
  else if(phase==='move'||phase==='ko'){for(let i=0;i<6;i++)step(dt/6);moveT+=rd;if(moveT>15&&phase==='move')for(const p of pens)if(!p.f){p.vx=p.vz=p.w=p.vy=0;p.y=Math.max(p.y,0);}
   if(phase==='move'){const l=pens.find(p=>p.f);
    if(l){phase='ko';koT=0;slow=.5;sfx('ko');cheer=1.8;cut("K.O.<br><small>"+l.ch.n+" is off the desk</small>");}
-   else if(!moving()){still+=dt;if(still>.5){turn=PEN_TURN_CONTROL.nextTurnIndex(turn,pens.length);phase='aim';timer=0;ui(turnMsg());}}else still=0;}
+   else if(!moving()){still+=dt;if(still>.5){turn=PEN_TURN_CONTROL.nextActiveTurn(turn,pens.map(p=>({eliminated:!!p.f})));phase='aim';timer=0;ui(turnMsg());}}else still=0;}
   else{koT+=rd;if((koT>1.2&&pens.every(p=>!p.f||p.y<=FY+.31))||koT>4.5){if(rec.length>20){phase='replay';rpl=0;skipRep=false;slow=1;cut('Replay<br><small>tap to skip</small>');}else resolve();}}}
  else if(phase==='replay'){rpl+=rd*.5;const i=Math.min(rec.length-1,rpl*60|0),f=rec[i];pens.forEach((p,k)=>{[p.x,p.z,p.a,p.y,p.tilt]=f[k];});if(skipRep||(i>=rec.length-1&&rpl*60>rec.length+60)){skipRep=false;cut('');if(labRep){labRep=false;phase='aim';ui(turnMsg());}else resolve();}}
  else if(phase==='aim'&&turn===1&&mode!=='duo'){timer+=dt;if(timer>1){const a=pens[1],t=pens[0],e=(Math.random()*2-1)*.95,ep=endPos(a,e),dd=Math.min(seat,11)/11,ang=Math.atan2(t.z-ep.z,t.x-ep.x)+(Math.random()-.5)*(.7*(1-dd)+.06),m=1.8+dd*.8+Math.random()*.9;poke(a,e,Math.cos(ang)*m,Math.sin(ang)*m);}}}
