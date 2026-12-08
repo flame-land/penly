@@ -10,7 +10,8 @@
 - HMAC-signed expiring application sessions.
 - Private party REST API, duel/FFA matchmaking queue, WebSocket transport and 30-second disconnect grace.
 - Transactional match finalization and idempotent winner coin grant.
-- Browser adapters for Discord SDK and online API, plus a UI-independent platform bridge.\n- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.
+- Browser adapters for Discord SDK and online API, plus a UI-independent platform bridge.
+- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.
 - Automated tests for match rules, physics, device profiles, turn logic and 10-player runtime simulation.
 
 ## Not ready for public release
@@ -21,20 +22,20 @@
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
 - CI currently reports two high-severity npm advisories in the pinned Discord Embedded App SDK dependency tree (SDK/Zod); there is no compatible automatic fix reported. Resolve or mitigate upstream before public release.
-- No external penetration test, backup restore drill or privacy/deletion workflow is complete.
+- Account deletion is available through the API, but no in-product flow or privacy policy has been completed.\n- No external penetration test or backup restore drill has been completed.
 
 ## Required release gates
 1. Configure Discord Activity and HTTPS client/API hosting.
-2. Provision PostgreSQL, apply migrations and verify backups/restores.
-3. Connect lobby and match UI to `PEN_ONLINE_CLIENT`.
-4. Add shared runtime state/pub-sub and distributed rate limiting before horizontal scaling.
-5. Test party lifecycle, matchmaking, reconnection, simultaneous knockouts and reward idempotency under concurrency.
-6. Resolve the high-severity Discord SDK/Zod dependency advisories and run a fresh dependency audit.
-7. Run 2–10 player load tests on low-, mid- and high-tier devices.
-8. Complete dependency/secret/permission audit and external security review.
-9. Publish privacy, retention, account deletion and support processes.
-10. Complete accessibility and cross-platform testing.
-11. Only then finalize the UI redesign and release.
+2. Provision PostgreSQL, run `npm run migrate`, and verify backups/restores.
+3. Resolve the remaining SDK/Zod dependency advisories or replace the SDK with a compatible verified release; rerun the audit.
+4. Connect lobby, parties, matchmaking and match UI to `PEN_PLATFORM`.
+5. Connect authoritative snapshots and inputs to the 3D renderer without changing physics coefficients.
+6. Implement durable match recovery and shared state/pub-sub before multi-instance scaling.
+7. Test room lifecycle, matchmaking, reconnection, account deletion and reward idempotency under concurrency.
+8. Run 2–10 player load tests on real low-, mid- and high-tier devices.
+9. Complete external security review and backup/restore drills.
+10. Publish privacy, retention and support processes; complete accessibility and cross-platform testing.
+11. Only then draw the final UI and release.
 
 ## UI policy
 The final visual redesign remains deferred. The server and client foundations do not replace the need for a complete, tested online interface.
