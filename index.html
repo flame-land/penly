@@ -125,7 +125,7 @@ function buildDesk(w,d,x,z,ry){const g=new THREE.Group(),mk=(geo,m,px,py,pz)=>{c
  for(const sx of[-1,1])for(const sz of[-1,1])mk(new THREE.CylinderGeometry(.09,.09,-FY-.4,16),steel,sx*(w/2-.4),(FY-.4)/2-.2,sz*(d/2-.4));
  g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g);return g;}
 const BASE_ARENA=PEN_ARENA_LAYOUT.getArenaSpec(2);
-buildDesk(BASE_ARENA.width,BASE_ARENA.depth,0,0,0);buildDesk(5,3.4,-10,-1,.25);buildDesk(5,3.4,10,1,-.3);buildDesk(5,3.4,-9,-8,.05);buildDesk(5,3.4,9,-9,-.1);
+const mainDesk=buildDesk(BASE_ARENA.width,BASE_ARENA.depth,0,0,0);buildDesk(5,3.4,-10,-1,.25);buildDesk(5,3.4,10,1,-.3);buildDesk(5,3.4,-9,-8,.05);buildDesk(5,3.4,9,-9,-.1);
 // classroom shell
 const wallM=M({color:0x9aa58a,roughness:.9}),flM=M({map:floorT,roughness:.3}),pn=(w,h,m,x,y,z,rx,ry)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,0);o.receiveShadow=true;scene.add(o);return o;};
 pn(60,60,flM,0,FY,0,-Math.PI/2);pn(60,60,wallM,0,12,0,Math.PI/2);
@@ -271,6 +271,7 @@ function update(rd){const dt=rd*slow;
  else if(phase==='replay'){rpl+=rd*.5;const i=Math.min(rec.length-1,rpl*60|0),f=rec[i];pens.forEach((p,k)=>{[p.x,p.z,p.a,p.y,p.tilt]=f[k];});if(skipRep||(i>=rec.length-1&&rpl*60>rec.length+60)){skipRep=false;cut('');if(labRep){labRep=false;phase='aim';ui(turnMsg());}else resolve();}}
  else if(phase==='aim'&&turn===1&&mode!=='duo'){timer+=dt;if(timer>1){const a=pens[1],t=pens[0],e=(Math.random()*2-1)*.95,ep=endPos(a,e),dd=Math.min(seat,11)/11,ang=Math.atan2(t.z-ep.z,t.x-ep.x)+(Math.random()-.5)*(.7*(1-dd)+.06),m=1.8+dd*.8+Math.random()*.9;poke(a,e,Math.cos(ang)*m,Math.sin(ang)*m);}}}
 function camTarget(){let p=basePos,l=baseLook;
+ if(onlineMode&&pens.length){const live=pens.filter(q=>!q.f),list=live.length?live:pens,mx=list.reduce((a,q)=>a+q.x,0)/list.length,mz=list.reduce((a,q)=>a+q.z,0)/list.length,dist=Math.max(onlineArena.width,onlineArena.depth)*1.05+5;p=new V3(mx,dist*.72,mz+dist*.9);l=new V3(mx,0,mz);return[p,l];}
  if(phase==='aim'&&(grabs.size||Math.abs(pan.x)+Math.abs(pan.z)>.01)){p=basePos.clone().add(new V3(pan.x,0,pan.z));l=baseLook.clone().add(new V3(pan.x,0,pan.z));}
  else if(phase==='move'&&pens.length){const mx=(pens[0].x+pens[1].x)/2,mz=(pens[0].z+pens[1].z)/2;p=basePos.clone().add(new V3(mx*.3,0,mz*.3));l=baseLook.clone().add(new V3(mx*.4,0,mz*.4));}
  else if(phase==='replay'){const a=pens[0],b=pens[1],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;p=new V3(mx,1.6,mz+6.5);l=new V3(mx,0,mz);}
@@ -290,14 +291,14 @@ const grabs=new Map(),lines=[0,1].map(mkInd);
 const halo=new THREE.Mesh(new THREE.PlaneGeometry(3,.7),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.12,depthWrite:false}));halo.rotation.order='YXZ';halo.rotation.x=-Math.PI/2;halo.visible=false;scene.add(halo);
 const cvs=ren.domElement,li=e=>e>0?0:1;
 const bodyPt=(p,s)=>({x:p.x+s*Math.cos(p.a),z:p.z+s*Math.sin(p.a)});
-cvs.addEventListener('pointerdown',ev=>{if(phase==='replay'){skipRep=true;return;}if(phase!=='aim'||(turn!==0&&mode!=='duo')||grabs.size>=2)return;const g=ground(ev),p=pens[turn],c=Math.cos(p.a),sn=Math.sin(p.a),rx=g.x-p.x,rz=g.z-p.z,u=rx*c+rz*sn,l=-rx*sn+rz*c;
+cvs.addEventListener('pointerdown',ev=>{if(phase==='replay'){skipRep=true;return;}if(phase!=='aim'||(onlineMode?onlineTurnPlayerId!==onlinePlayerId:(turn!==0&&mode!=='duo'))||grabs.size>=2)return;const g=ground(ev),p=pens[turn],c=Math.cos(p.a),sn=Math.sin(p.a),rx=g.x-p.x,rz=g.z-p.z,u=rx*c+rz*sn,l=-rx*sn+rz*c;
  if(Math.abs(u)>1.45||Math.abs(l)>.75)return;const sc=Math.max(-1.2,Math.min(1.2,u));
  if([...grabs.values()].some(v=>Math.abs(v.s-sc)<.6))return;
  grabs.set(ev.pointerId,{s:sc,t:turn,i:[0,1].find(n=>![...grabs.values()].some(v=>v.i===n)),dx:0,dz:0,len:0});cvs.setPointerCapture(ev.pointerId);});
 cvs.addEventListener('pointermove',ev=>{const gr=grabs.get(ev.pointerId);if(!gr)return;{const nx=ev.clientX/innerWidth*2-1,ny=ev.clientY/innerHeight*2-1,k=v=>Math.abs(v)>.72?Math.sign(v)*(Math.abs(v)-.72)/.28:0;panV.ex=k(nx);panV.ey=k(ny);}const g=ground(ev),q=bodyPt(pens[gr.t],gr.s);
  let dx=q.x-g.x,dz=q.z-g.z,l=Math.hypot(dx,dz);if(l>3){dx*=3/l;dz*=3/l;l=3;}Object.assign(gr,{dx,dz,len:l});
  updInd(lines[gr.i],q,dx,dz,l);});
-const rel=ev=>{const gr=grabs.get(ev.pointerId);if(!gr)return;grabs.delete(ev.pointerId);lines[gr.i].visible=false;if(!grabs.size){panV.ex=panV.ey=0;}if(ev.type==='pointerup'&&gr.len>.35&&(phase==='aim'||phase==='move'))poke(pens[gr.t],gr.s/HE,gr.dx,gr.dz);};
+const rel=ev=>{const gr=grabs.get(ev.pointerId);if(!gr)return;grabs.delete(ev.pointerId);lines[gr.i].visible=false;if(!grabs.size){panV.ex=panV.ey=0;}if(ev.type==='pointerup'&&gr.len>.35){if(onlineMode&&phase==='aim'&&onlineClient&&onlineMatchId){try{onlineClient.flick(onlineMatchId,gr.s/HE,gr.dx,gr.dz);phase='moving';}catch(e){showErr(e.message);}}else if(!onlineMode&&(phase==='aim'||phase==='move'))poke(pens[gr.t],gr.s/HE,gr.dx,gr.dz);}};
 cvs.addEventListener('pointerup',rel);cvs.addEventListener('pointercancel',rel);
 // ===== Lab: trigger and verify every feature =====
 document.addEventListener('visibilitychange',()=>{if(AC){if(document.hidden)AC.suspend();else AC.resume();}});
@@ -335,13 +336,87 @@ let last=performance.now();
 function updPan(rd){if(phase==='aim'&&grabs.size){const rt=new V3(1,0,0).applyQuaternion(cam.quaternion),up=new V3(0,0,-1).applyQuaternion(cam.quaternion);rt.y=0;up.y=0;rt.normalize();up.normalize();
   pan.x+=(rt.x*panV.ex-up.x*panV.ey)*8*rd;pan.z+=(rt.z*panV.ex-up.z*panV.ey)*8*rd;pan.x=Math.max(-TW/2-1,Math.min(TW/2+1,pan.x));pan.z=Math.max(-TD/2,Math.min(TD/2,pan.z));}
  else{pan.x*=Math.exp(-5*rd);pan.z*=Math.exp(-5*rd);}}
-function tick(n){if(document.hidden){last=n;return;}fps+=(1/Math.max((n-last)/1000,.002)-fps)*.05;const rd=Math.max(0,Math.min(.033,(n-last)/1000));last=n;if(phase!=='menu'&&pens.length)update(rd);if((phase==='move'||phase==='ko')&&rec.length<900)rec.push(pens.map(p=>[p.x,p.z,p.a,p.y,p.tilt]));updPan(rd);fx(rd);if(AC)scrape((phase==='move'||phase==='ko')?Math.max(0,...pens.filter(p=>!p.f).map(p=>Math.hypot(p.vx,p.vz))):0);
+function tick(n){if(document.hidden){last=n;return;}fps+=(1/Math.max((n-last)/1000,.002)-fps)*.05;const rd=Math.max(0,Math.min(.033,(n-last)/1000));last=n;if(!onlineMode&&phase!=='menu'&&pens.length)update(rd);if(!onlineMode&&(phase==='move'||phase==='ko')&&rec.length<900)rec.push(pens.map(p=>[p.x,p.z,p.a,p.y,p.tilt]));updPan(rd);fx(rd);if(AC&&!onlineMode)scrape((phase==='move'||phase==='ko')?Math.max(0,...pens.filter(p=>!p.f).map(p=>Math.hypot(p.vx,p.vz))):0);
  for(const p of pens){p.g.visible=phase!=='menu';p.g.position.set(p.x,.14+p.y,p.z);p.g.rotation.y=-p.a;p.p.rotation.z=p.tilt;p.blob.visible=phase!=='menu'&&!p.f;p.blob.position.set(p.x,.012,p.z);p.blob.rotation.y=-p.a;}
- const show=phase==='aim'&&(turn===0||mode==='duo')&&pens.length>0;
+ const show=phase==='aim'&&(onlineMode?onlineTurnPlayerId===onlinePlayerId:(turn===0||mode==='duo'))&&pens.length>0;
  halo.visible=show;if(show){const p=pens[turn];halo.position.set(p.x,.03,p.z);halo.rotation.y=-p.a;}
  const[tp,tl]=camTarget(),k=1-Math.exp(-3.5*rd);camPos.lerp(tp,k);camLook.lerp(tl,k);if(Math.abs(camPos.x)<TW/2+.6&&Math.abs(camPos.z)<TD/2+.6)camPos.y=Math.max(camPos.y,.9);
  cam.position.copy(camPos).add(new V3((Math.random()-.5)*shake,(Math.random()-.5)*shake,0));shake*=.88;cam.lookAt(camLook);
  ren.render(scene,cam);}
 function loop(n){try{tick(n);}catch(e){showErr(e&&e.message||e);}requestAnimationFrame(loop);}
 drawBoard();ren.setClearColor(0x0a0908,1);requestAnimationFrame(loop);
+
+let onlineMode=false,onlineClient=null,onlinePlayerId=null,onlineMatchId=null,onlineTurnPlayerId=null;
+let onlineCatalog=[],onlineRosterKey="",onlineArena={width:BASE_ARENA.width,depth:BASE_ARENA.depth},onlineEventHandler=()=>{};
+function disposeOnlinePens(){
+ for(const p of pens){scene.remove(p.g);scene.remove(p.blob);p.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});p.blob.geometry.dispose();p.blob.material.dispose();}
+ pens=[];
+}
+function onlinePenModel(player){
+ const meta=onlineCatalog.find(x=>x.pen_id===player.penId),name=meta&&meta.game_data_key;
+ return CH.find(x=>x.n===name)||CH[0];
+}
+function applyOnlineSnapshot(snapshot){
+ if(!snapshot||!Array.isArray(snapshot.players)||!Array.isArray(snapshot.pens))return false;
+ onlineMode=true;mode='online';onlineMatchId=snapshot.matchId;onlineTurnPlayerId=snapshot.turnPlayerId||null;
+ onlineArena=snapshot.arena||onlineArena;turn=Number.isInteger(snapshot.turnIndex)?snapshot.turnIndex:Math.max(0,snapshot.players.findIndex(x=>x.id===onlineTurnPlayerId));
+ const roster=snapshot.players,key=roster.map(p=>p.id+':'+(p.penId||'')).join('|');
+ if(key!==onlineRosterKey){
+  disposeOnlinePens();
+  pens=roster.map((player,index)=>{const pen=mkPen(onlinePenModel(player));pen.playerId=player.id;pen.onlinePenId=player.penId||null;pen.netInitialized=false;return pen;});
+  onlineRosterKey=key;
+ }
+ const stateById=new Map(snapshot.pens.map(p=>[p.playerId,p]));
+ for(const p of pens){
+  const state=stateById.get(p.playerId);if(!state)continue;
+  const target={x:Number(state.x)||0,z:Number(state.z)||0,a:Number(state.a)||0,y:Number(state.y)||0,tilt:Number(state.tilt)||0};
+  if(!p.netInitialized){Object.assign(p,target);p.netInitialized=true;}
+  p.netTarget=target;p.vx=Number(state.vx)||0;p.vz=Number(state.vz)||0;p.w=Number(state.w)||0;p.vy=Number(state.vy)||0;p.f=!!state.eliminated;
+ }
+ score=roster.map(p=>Number(snapshot.scores&&snapshot.scores[p.id])||0);
+ phase=snapshot.phase||'aim';
+ mainDesk.scale.set(onlineArena.width/BASE_ARENA.width,1,onlineArena.depth/BASE_ARENA.depth);
+ $('menu').style.display='none';cut('');
+ $('score').textContent=roster.map((p,i)=>p.name+' '+score[i]).join('  ·  ');
+ const active=roster.find(p=>p.id===onlineTurnPlayerId);
+ $('msg').textContent=phase==='aim'?(onlineTurnPlayerId===onlinePlayerId?'Your turn':(active?active.name+' to flick':'Waiting for player')):'Round '+(snapshot.round||1)+' · '+phase;
+ return true;
+}
+function handleOnlineEvent(event){
+ if(!event)return;
+ if(event.type==='match.snapshot'||event.type==='match.started'||event.type==='match.found'){
+  if(event.snapshot)applyOnlineSnapshot(event.snapshot);
+ }
+ if(event.type==='room.match_started'){
+  onlineMatchId=event.matchId;
+  if(event.snapshot)applyOnlineSnapshot(event.snapshot);
+  else if(onlineClient)try{onlineClient.subscribeMatch(event.matchId);}catch(e){showErr(e.message);}
+ }
+ if(event.type==='match.completed'){
+  phase='over';const winnerId=event.result&&event.result.winnerId;
+  const winner=onlineRosterKey&&pens.find(p=>p.playerId===winnerId);
+  $('msg').textContent=winner?'Match won by '+winner.ch.n:'Match completed';
+ }
+ if(event.type==='match.aborted'){phase='over';$('msg').textContent='Match ended: '+(event.reason||'aborted');}
+ try{onlineEventHandler(event);}catch{}
+}
+window.PEN_GAME_ONLINE=Object.freeze({
+ attach(client,playerId,catalog=[],onEvent){
+  onlineClient=client;onlinePlayerId=String(playerId||'');onlineCatalog=Array.isArray(catalog)?catalog.slice():[];
+  onlineEventHandler=typeof onEvent==='function'?onEvent:()=>{};
+  return true;
+ },
+ applySnapshot:applyOnlineSnapshot,
+ handleEvent:handleOnlineEvent,
+ async connect(){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.connect();},
+ async queue(modeName){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');const result=await onlineClient.queue(modeName);if(result.snapshot)applyOnlineSnapshot(result.snapshot);return result;},
+ async createParty(settings){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.createRoom(settings);},
+ async joinParty(inviteCode){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.joinRoom(inviteCode);},
+ async startParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');const result=await onlineClient.startRoom(roomId);if(result.snapshot)applyOnlineSnapshot(result.snapshot);return result;},
+ async subscribeRoom(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');onlineClient.subscribeRoom(roomId);return onlineClient.roomState(roomId);},
+ async setReady(roomId,ready){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.setReady(roomId,ready);},
+ async leaveParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.leaveRoom(roomId);},
+ close(){if(onlineClient)onlineClient.close();onlineClient=null;onlineMode=false;onlineMatchId=null;onlineTurnPlayerId=null;onlineRosterKey='';mainDesk.scale.set(1,1,1);}
+});
+
 </script></body></html>
