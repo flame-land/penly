@@ -4,6 +4,7 @@ const crypto=require("node:crypto");
 const {Pool}=require("pg");
 const {WebSocketServer,WebSocket}=require("ws");
 const {MatchRuntime}=require("./match-runtime.js");
+const {signSession,verifySession}=require("./session.js");
 const {getArenaSpec}=require("../shared/arena-layout.js");
 
 const PORT=Number(process.env.PORT||3000);
@@ -21,17 +22,8 @@ const peers=new Set(),runtimes=new Map(),limits=new Map();
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json=(res,status,data)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"});res.end(JSON.stringify(data));};
 function hash(value){return crypto.createHash("sha256").update(value).digest("hex");}
-function sign(payload){const body=Buffer.from(JSON.stringify(payload)).toString("base64url"),sig=crypto.createHmac("sha256",SESSION_KEY).update(body).digest("base64url");return body+"."+sig;}
-function verify(token){
- if(!SESSION_KEY||typeof token!=="string")throw httpError(401,"UNAUTHORIZED");
- const [body,sig]=token.split(".");if(!body||!sig)throw httpError(401,"UNAUTHORIZED");
- const expected=crypto.createHmac("sha256",SESSION_KEY).update(body).digest();
- let actual;try{actual=Buffer.from(sig,"base64url");}catch{throw httpError(401,"UNAUTHORIZED");}
- if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))throw httpError(401,"UNAUTHORIZED");
- let p;try{p=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));}catch{throw httpError(401,"UNAUTHORIZED");}
- if(!p.playerId||!p.exp||p.exp<Math.floor(Date.now()/1000))throw httpError(401,"SESSION_EXPIRED");
- return p;
-}
+function sign(payload){return signSession(payload,SESSION_KEY);}
+function verify(token){try{return verifySession(token,SESSION_KEY);}catch(e){throw httpError(e.status||401,e.code||"UNAUTHORIZED");}}
 function httpError(status,code,message){const e=new Error(message||code);e.status=status;e.code=code;return e;}
 function rateLimit(key,max=30,windowMs=60000){
  const now=Date.now(),entry=limits.get(key);
