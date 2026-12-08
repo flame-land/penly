@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test tests/*.test.js",
-    "build:discord": "esbuild platform/discord-sdk-entry.js --bundle --format=iife --target=es2020 --outfile=platform/discord-sdk.bundle.js"
+    "build:discord": "esbuild platform/discord-sdk-entry.js --bundle --format=iife --target=es2020 --outfile=platform/discord-sdk.bundle.js",
+    "migrate": "node server/migrate.js",
+    "check:syntax": "node --check server/index.js && node --check server/match-runtime.js && node --check platform/online-client.js && node --check platform/pen-platform.js"
   },
   "engines": {
     "node": ">=20"
