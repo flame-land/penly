@@ -11,7 +11,8 @@
 - Private party REST API, duel/FFA matchmaking queue, WebSocket transport and 30-second disconnect grace.
 - Transactional match finalization and idempotent winner coin grant.
 - Browser adapters for Discord SDK and online API, plus a UI-independent platform bridge.
-- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.\n- Owned pen selection sync, server-owned pen balance stats, and match-time pen stat snapshots.
+- Checksum-verified PostgreSQL migration runner and authenticated account-deletion endpoint.
+- Owned pen selection sync, server-owned pen balance stats, and match-time pen stat snapshots.
 - Automated tests for match rules, physics, device profiles, turn logic and 10-player runtime simulation.
 
 ## Not ready for public release
@@ -22,7 +23,8 @@
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
 - CI currently reports two high-severity npm advisories in the pinned Discord Embedded App SDK dependency tree (SDK/Zod); there is no compatible automatic fix reported. Resolve or mitigate upstream before public release.
-- Account deletion is available through the API, but no in-product flow or privacy policy has been completed.\n- No external penetration test or backup restore drill has been completed.
+- Account deletion is available through the API, but no in-product flow or privacy policy has been completed.
+- No external penetration test or backup restore drill has been completed.
 
 ## Required release gates
 1. Configure Discord Activity and HTTPS client/API hosting.
