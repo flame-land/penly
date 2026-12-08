@@ -1,0 +1,9 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const core=require("../shared/match-core.js");
+test("duel requires exactly two players",()=>{assert.equal(core.createMatch({players:["a","b"]}).mode,"duel");assert.throws(()=>core.createMatch({players:["a","b","c"],mode:"duel"}));});
+test("FFA supports 3 through 10 unique players",()=>{for(let n=3;n<=10;n++){const s=core.createMatch({players:Array.from({length:n},(_,i)=>"p"+i),mode:"ffa"});assert.equal(s.players.length,n);}assert.throws(()=>core.createMatch({players:["a","b"],mode:"ffa"}));assert.throws(()=>core.createMatch({players:Array.from({length:11},(_,i)=>"p"+i)}));});
+test("turn rotation includes every seat",()=>{let s=core.createMatch({players:["a","b","c"],mode:"ffa"});assert.deepEqual([s.turnIndex,(s=core.nextTurn(s)).turnIndex,(s=core.nextTurn(s)).turnIndex,(s=core.nextTurn(s)).turnIndex],[0,1,2,0]);});
+test("round wins complete at target and standings are ordered",()=>{let s=core.createMatch({players:["a","b","c"],mode:"ffa",targetScore:2});s=core.recordRound(s,{winnerId:"b"});assert.equal(s.scores.b,1);s=core.recordRound(s,{winnerId:"b"});assert.equal(s.status,"completed");assert.equal(s.winnerId,"b");assert.equal(core.getStanding(s)[0].id,"b");});
+test("simultaneous knockout replays without awarding a point",()=>{let s=core.createMatch({players:["a","b","c"],mode:"ffa"});s=core.recordRound(s,{simultaneousKnockout:true});assert.equal(s.round,2);assert.deepEqual(s.scores,{a:0,b:0,c:0});assert.equal(s.status,"active");});
+test("invalid winners and post-match updates are rejected",()=>{let s=core.createMatch({players:["a","b"]});assert.throws(()=>core.recordRound(s,{winnerId:"outsider"}));s=core.recordRound(s,{winnerId:"a"});s=core.recordRound(s,{winnerId:"a"});s=core.recordRound(s,{winnerId:"a"});assert.equal(s.status,"completed");assert.throws(()=>core.nextTurn(s));});
