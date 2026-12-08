@@ -35,6 +35,7 @@ function verify(token){
 function httpError(status,code,message){const e=new Error(message||code);e.status=status;e.code=code;return e;}
 function rateLimit(key,max=30,windowMs=60000){
  const now=Date.now(),entry=limits.get(key);
+ if(limits.size>5000){for(const [k,v] of limits)if(now-v.start>windowMs*2)limits.delete(k);}
  if(!entry||now-entry.start>windowMs){limits.set(key,{start:now,count:1});return;}
  entry.count++;if(entry.count>max)throw httpError(429,"RATE_LIMITED");
 }
@@ -139,7 +140,7 @@ async function handleApi(req,res,url){
   const r=await pool.query("SELECT pen_id,display_name,game_data_key FROM pens WHERE enabled=TRUE ORDER BY display_name");
   return json(res,200,{pens:r.rows});
  }
- const session=await auth(req),playerId=session.playerId;
+ const session=await auth(req),playerId=session.playerId;rateLimit("player:"+playerId,180,60000);
  if(req.method==="GET"&&url.pathname==="/v1/me"){
   const [p,coins,pens]=await Promise.all([
    pool.query("SELECT display_name,avatar_hash,matches_played,wins,losses,round_wins,round_losses,current_win_streak,best_win_streak,ink_level,pen_elo FROM player_profiles WHERE player_id=$1",[playerId]),
@@ -161,6 +162,7 @@ async function handleApi(req,res,url){
   const snapshot=await roomSnapshot(pool,id);return json(res,201,{room:snapshot,inviteCode:code});
  }
  if(req.method==="POST"&&url.pathname==="/v1/rooms/join"){
+  rateLimit("invite-join:"+req.socket.remoteAddress,8,60000);
   const b=await body(req),code=String(b.inviteCode||"").trim().toUpperCase();if(code.length<8||code.length>32)throw httpError(400,"INVALID_INVITE");
   const roomId=await transaction(async db=>{
    const q=await db.query("SELECT * FROM rooms WHERE invite_code_hash=$1 AND status='open' AND expires_at>NOW() FOR UPDATE",[hash(code)]);
@@ -239,7 +241,6 @@ async function handleApi(req,res,url){
 }
 async function handler(req,res){
  cors(req,res);try{
-  if(req.method!=="OPTIONS")rateLimit("api:"+req.socket.remoteAddress,240,60000);
   const url=new URL(req.url,"http://localhost");
   if(req.method==="OPTIONS"){res.writeHead(204);res.end();return;}
   if(!originAllowed(req))return json(res,403,{error:"ORIGIN_NOT_ALLOWED"});
@@ -252,11 +253,12 @@ server.on("upgrade",(req,socket,head)=>{
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
 });
 wss.on("connection",ws=>{
- const peer={ws,playerId:null,roomId:null,matchId:null,lastSequence:0};peers.add(peer);
+ const peer={ws,playerId:null,roomId:null,matchId:null,lastSequence:0,messageTimes:[]};peers.add(peer);
  const timeout=setTimeout(()=>{if(!peer.playerId)ws.close(4001,"AUTH_REQUIRED");},5000);
  ws.on("message",async raw=>{
   try{
    if(raw.length>4096)throw httpError(413,"MESSAGE_TOO_LARGE");
+   const now=Date.now();peer.messageTimes=peer.messageTimes.filter(t=>now-t<10000);if(peer.messageTimes.length>=60)throw httpError(429,"RATE_LIMITED");peer.messageTimes.push(now);
    const msg=JSON.parse(raw.toString());if(!msg||typeof msg.type!=="string")throw httpError(400,"INVALID_MESSAGE");
    if(!peer.playerId){
     if(msg.type!=="auth")throw httpError(401,"AUTH_REQUIRED");
