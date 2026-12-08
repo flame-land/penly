@@ -1,29 +1,30 @@
 # Pen Fight — FFA and 10-Player Foundation
 
-## Implemented foundations
-- A platform-neutral match-core module validates 2–10 unique participants, scores rounds, rotates turns and produces standings.
-- A separate turn-control module supports turn wrapping, skipping eliminated seats and resolving draw / continue / winner states.
-- The live two-player match loop now uses the shared turn-rotation and knockout helpers without changing the two-player result rules.
-- The extracted physics engine checks every unique active pen pair. With exactly two pens, the original pair order and collision equations are retained.
-- Adaptive arena specifications provide dimensions and spawn positions for 2–10 players.
-- The current scene uses the adaptive 2-player arena specification, which remains exactly 7 × 11.
+## Implemented
+- Platform-neutral match core supports 2–10 unique players.
+- Turn-control helpers support turn wrapping, skipping eliminated seats and winner/draw resolution.
+- The extracted physics engine checks every unique active pen pair.
+- The server runtime now simulates 2-player duels and 3–10-player FFA using the same extracted physics equations.
+- Server input is limited to a bounded flick intent; client-supplied positions and results are not accepted.
+- Adaptive arena dimensions and spawn positions are used by the server runtime.
+- First-to-three round scoring, last-survivor round wins, simultaneous-knockout replay, 30-second disconnect grace and server-side result finalization are implemented.
+- Automated Node tests cover all player counts and a repeated 10-player simulation.
 
-## Critical limitation
-The complete playable FFA mode is not finished. The current match setup still creates only two pens. Match scoring, scoreboard rendering, AI behavior, replay serialization, and parts of the match-end reward flow still assume two seats. Arena dimensions and spawn points for 3–10 players are calculated by the shared module but are not yet applied to the live scene, camera, table boundary physics or full 3D environment.
+## Still incomplete
+The existing local Three.js renderer and local match loop still create two pens. The new online runtime is not yet connected to a lobby/match UI. The browser adapter exists, but the game page does not automatically authenticate, create parties, join matchmaking or render online snapshots.
 
-## Remaining implementation before live FFA
-1. Generalize match creation and pen assignment for 3–10 human players.
-2. Generalize score arrays, match-end results, standings UI and replay frames.
-3. Route aiming/input and active turns to any surviving seat.
-4. Define FFA round rules for elimination, multiple survivors and simultaneous elimination.
-5. Apply adaptive arena geometry, spawn positions and camera framing to the actual scene.
-6. Remove AI-only assumptions from the online FFA path.
-7. Add server-authoritative validation, reconnect handling and 10-player performance tests.
+Online simulation currently uses a neutral shared pen mass/power profile. Player-selected pen synchronization, per-pen inventory selection, replay presentation and a complete FFA scoreboard are not yet connected.
 
-## Match policy
+## Remaining before public FFA release
+1. Connect lobby and match UI to `PEN_ONLINE_CLIENT`.
+2. Add client snapshot interpolation and reconnect presentation.
+3. Add persistent runtime recovery and multi-instance WebSocket fanout.
+4. Add real 10-player device/browser performance tests.
+5. Complete Discord app configuration, backend deployment and external security review.
+
+## Rules
 - Maximum 10 human players.
-- 2-player duel remains the baseline.
-- FFA supports 3–10 participants.
-- One round winner receives one point; first to the configured target score wins.
-- A simultaneous full-table knockout is a draw/replay.
-- Server authority is required for online results and rewards.
+- Duel requires exactly two participants; FFA requires 3–10.
+- One surviving player wins a round; first to three points wins the match.
+- Simultaneous full-table knockout is a replay.
+- Server is authoritative for input validation, simulation, score and rewards.
