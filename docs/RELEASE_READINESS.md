@@ -20,7 +20,8 @@
 - Runtime state is process-local; restart aborts active matches. Multi-instance coordination is not implemented.
 - No real-device 10-player performance test has been performed.
 - No iOS, desktop Discord, Android Discord Activity or browser matrix has been certified.
-- No external penetration test, dependency audit, backup restore drill or privacy/deletion workflow is complete.
+- CI currently reports two high-severity npm advisories in the pinned Discord Embedded App SDK dependency tree (SDK/Zod); there is no compatible automatic fix reported. Resolve or mitigate upstream before public release.
+- No external penetration test, backup restore drill or privacy/deletion workflow is complete.
 
 ## Required release gates
 1. Configure Discord Activity and HTTPS client/API hosting.
@@ -28,11 +29,12 @@
 3. Connect lobby and match UI to `PEN_ONLINE_CLIENT`.
 4. Add shared runtime state/pub-sub and distributed rate limiting before horizontal scaling.
 5. Test party lifecycle, matchmaking, reconnection, simultaneous knockouts and reward idempotency under concurrency.
-6. Run 2–10 player load tests on low-, mid- and high-tier devices.
-7. Complete dependency/secret/permission audit and external security review.
-8. Publish privacy, retention, account deletion and support processes.
-9. Complete accessibility and cross-platform testing.
-10. Only then finalize the UI redesign and release.
+6. Resolve the high-severity Discord SDK/Zod dependency advisories and run a fresh dependency audit.
+7. Run 2–10 player load tests on low-, mid- and high-tier devices.
+8. Complete dependency/secret/permission audit and external security review.
+9. Publish privacy, retention, account deletion and support processes.
+10. Complete accessibility and cross-platform testing.
+11. Only then finalize the UI redesign and release.
 
 ## UI policy
 The final visual redesign remains deferred. The server and client foundations do not replace the need for a complete, tested online interface.
