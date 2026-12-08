@@ -70,8 +70,16 @@ function startRuntime(matchId,players,mode){
  const runtime=new MatchRuntime({matchId,players,mode,onUpdate:snapshot=>{
    broadcastMatch(matchId,"match.snapshot",{snapshot});
    if(snapshot.serverTick%60===0)pool.query("INSERT INTO match_runtime_snapshots(match_id,snapshot,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(match_id) DO UPDATE SET snapshot=EXCLUDED.snapshot,updated_at=NOW()",[matchId,JSON.stringify(snapshot)]).catch(()=>{});
- },onComplete:result=>finalizeMatch(result).catch(err=>process.stderr.write("match finalize failed: "+err.code+"\\n"))});
+ },onComplete:result=>finalizeMatch(result).catch(err=>process.stderr.write("match finalize failed: "+err.code+"\\n")),onAbort:result=>abortMatch(result).catch(err=>process.stderr.write("match abort failed: "+err.code+"\\n"))});
  runtimes.set(matchId,runtime);runtime.start();broadcastMatch(matchId,"match.started",{snapshot:runtime.snapshot()});return runtime;
+}
+async function abortMatch(result){
+ await transaction(async db=>{
+  await db.query("UPDATE matches SET status='aborted' WHERE id=$1 AND status='active'",[result.matchId]);
+  await db.query("UPDATE room_members SET ready=FALSE WHERE room_id IN (SELECT id FROM rooms WHERE active_match_id=$1)",[result.matchId]);
+  await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[result.matchId]);
+ });
+ broadcastMatch(result.matchId,"match.aborted",{reason:result.reason});
 }
 async function finalizeMatch(result){
  await transaction(async db=>{
