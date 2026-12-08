@@ -67,8 +67,8 @@ async function createMatchRecord(db,players,mode){
  for(let i=0;i<players.length;i++)await db.query("INSERT INTO match_players(match_id,player_id,seat) VALUES($1,$2,$3)",[matchId,players[i].id,i+1]);
  return matchId;
 }
-function startRuntime(matchId,players,mode){
- const runtime=new MatchRuntime({matchId,players,mode,onUpdate:snapshot=>{
+function startRuntime(matchId,players,mode,initialSnapshot=null){
+ const runtime=new MatchRuntime({matchId,players,mode,initialSnapshot,onUpdate:snapshot=>{
    broadcastMatch(matchId,"match.snapshot",{snapshot});
    if(snapshot.serverTick%60===0)pool.query("INSERT INTO match_runtime_snapshots(match_id,snapshot,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(match_id) DO UPDATE SET snapshot=EXCLUDED.snapshot,updated_at=NOW()",[matchId,JSON.stringify(snapshot)]).catch(()=>{});
  },onComplete:result=>finalizeMatch(result).catch(err=>process.stderr.write("match finalize failed: "+err.code+"\\n")),onAbort:result=>abortMatch(result).catch(err=>process.stderr.write("match abort failed: "+err.code+"\\n"))});
@@ -328,10 +328,27 @@ async function boot(){
  if(!process.env.DATABASE_URL)throw new Error("DATABASE_URL is required");
  if(SESSION_KEY.length<32)throw new Error("SESSION_SIGNING_KEY must be at least 32 characters");
  await pool.query("SELECT 1");
- // In-memory match runtimes cannot survive a process restart. Abort them safely; no client may resume stale state.
- await pool.query("UPDATE matches SET status='aborted' WHERE status='active'");
- await pool.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE status='in_match'");
- await pool.query("UPDATE room_members SET ready=FALSE,connected=FALSE,disconnected_at=NOW() WHERE room_id IN (SELECT id FROM rooms WHERE status='open')");
+ // Restore the latest validated authoritative snapshot; matches without a usable snapshot are safely aborted.
+ const active=await pool.query("SELECT m.id,m.mode,s.snapshot FROM matches m LEFT JOIN match_runtime_snapshots s ON s.match_id=m.id WHERE m.status='active'");
+ for(const row of active.rows){
+  try{
+   if(!row.snapshot)throw new Error("NO_RECOVERY_SNAPSHOT");
+   const roster=await pool.query("SELECT mp.player_id,p.display_name FROM match_players mp JOIN player_profiles p ON p.player_id=mp.player_id WHERE mp.match_id=$1 ORDER BY mp.seat",[row.id]);
+   if(roster.rowCount<2)throw new Error("INVALID_RECOVERY_ROSTER");
+   const savedPlayers=new Map((row.snapshot.players||[]).map(p=>[p.id,p]));
+   const players=roster.rows.map(p=>{const saved=savedPlayers.get(p.player_id)||{};return{id:p.player_id,name:p.display_name,mass:saved.mass,power:saved.power};});
+   startRuntime(row.id,players,row.mode,row.snapshot);
+   process.stdout.write("Recovered match "+row.id+"\\n");
+  }catch(error){
+   await transaction(async db=>{
+    await db.query("UPDATE matches SET status='aborted' WHERE id=$1 AND status='active'",[row.id]);
+    await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[row.id]);
+    await db.query("UPDATE room_members SET ready=FALSE,connected=FALSE,disconnected_at=NOW() WHERE room_id IN (SELECT id FROM rooms WHERE status='open')");
+   });
+   process.stderr.write("Aborted unrecoverable match "+row.id+": "+error.message+"\\n");
+  }
+ }
+ await pool.query("UPDATE room_members SET ready=FALSE,connected=FALSE,disconnected_at=NOW() WHERE room_id IN (SELECT id FROM rooms WHERE status='open' OR status='in_match')");
  server.listen(PORT,()=>process.stdout.write("Pen Fight API listening on "+PORT+"\\n"));
 }
 if(require.main===module)boot().catch(err=>{process.stderr.write("startup failed: "+err.message+"\\n");process.exit(1);});
