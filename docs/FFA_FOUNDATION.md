@@ -1,29 +1,29 @@
 # Pen Fight — FFA and 10-Player Foundation
 
-## Implemented in this change
-- A platform-neutral match-core module validates 2–10 unique participants.
-- Duel mode requires exactly two participants; FFA requires 3–10.
-- Turn rotation supports every seat.
-- Round scoring, target-score completion, standings and simultaneous-knockout replay are deterministic and unit-tested.
-- Adaptive arena specifications preserve the original 7 × 11 duel dimensions and select larger table dimensions by player-count tier.
-- Spawn positions are generated for every supported player count.
-- Pen dimensions and physics constants are not changed by arena selection.
+## Implemented foundations
+- A platform-neutral match-core module validates 2–10 unique participants, scores rounds, rotates turns and produces standings.
+- A separate turn-control module supports turn wrapping, skipping eliminated seats and resolving draw / continue / winner states.
+- The live two-player match loop now uses the shared turn-rotation and knockout helpers without changing the two-player result rules.
+- The extracted physics engine checks every unique active pen pair. With exactly two pens, the original pair order and collision equations are retained.
+- Adaptive arena specifications provide dimensions and spawn positions for 2–10 players.
+- The current scene uses the adaptive 2-player arena specification, which remains exactly 7 × 11.
 
 ## Critical limitation
-The existing playable renderer and physics in `index.html` are still a two-pen simulation: collision resolution, pointer targeting, AI, round resolution, replay and HUD all assume `pens[0]` and `pens[1]`. This foundation is deliberately not wired into the live match loop yet. Exposing an FFA button before extracting and generalizing those systems would produce a misleading or broken mode.
+The complete playable FFA mode is not finished. The current match setup still creates only two pens. Match scoring, scoreboard rendering, AI behavior, replay serialization, and parts of the match-end reward flow still assume two seats. Arena dimensions and spawn points for 3–10 players are calculated by the shared module but are not yet applied to the live scene, camera, table boundary physics or full 3D environment.
 
-## Required next implementation before live FFA
-1. Extract the existing physics step and pairwise collision solver without changing coefficients.
-2. Generalize collision checks to every active pen pair.
-3. Generalize input selection, turn ownership, replay recording and knockout resolution to N players.
-4. Add server-authoritative simulation, seat validation and reconnect handling.
-5. Integrate adaptive arena geometry/spawns with the actual renderer and camera.
-6. Run 10-player performance and deterministic simulation tests before release.
+## Remaining implementation before live FFA
+1. Generalize match creation and pen assignment for 3–10 human players.
+2. Generalize score arrays, match-end results, standings UI and replay frames.
+3. Route aiming/input and active turns to any surviving seat.
+4. Define FFA round rules for elimination, multiple survivors and simultaneous elimination.
+5. Apply adaptive arena geometry, spawn positions and camera framing to the actual scene.
+6. Remove AI-only assumptions from the online FFA path.
+7. Add server-authoritative validation, reconnect handling and 10-player performance tests.
 
 ## Match policy
 - Maximum 10 human players.
 - 2-player duel remains the baseline.
-- FFA uses 3–10 participants.
-- One round winner receives one point; first to the configured target score wins the match.
-- Simultaneous all-player knockout replays the round and awards no point.
+- FFA supports 3–10 participants.
+- One round winner receives one point; first to the configured target score wins.
+- A simultaneous full-table knockout is a draw/replay.
 - Server authority is required for online results and rewards.
