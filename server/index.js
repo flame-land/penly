@@ -141,6 +141,18 @@ async function handleApi(req,res,url){
   return json(res,200,{pens:r.rows});
  }
  const session=await auth(req),playerId=session.playerId;rateLimit("player:"+playerId,180,60000);
+ if(req.method==="POST"&&url.pathname==="/v1/me/delete"){
+  const active=await pool.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);
+  if(active.rowCount)throw httpError(409,"ACCOUNT_DELETE_MATCH_ACTIVE");
+  await transaction(async db=>{
+   await db.query("DELETE FROM rooms WHERE host_player_id=$1",[playerId]);
+   await db.query("DELETE FROM matchmaking_queue WHERE player_id=$1",[playerId]);
+   await db.query("DELETE FROM room_members WHERE player_id=$1",[playerId]);
+   await db.query("DELETE FROM players WHERE id=$1",[playerId]);
+  });
+  for(const peer of peers)if(peer.playerId===playerId)peer.ws.close(4003,"ACCOUNT_DELETED");
+  return json(res,200,{deleted:true});
+ }
  if(req.method==="GET"&&url.pathname==="/v1/me"){
   const [p,coins,pens]=await Promise.all([
    pool.query("SELECT display_name,avatar_hash,matches_played,wins,losses,round_wins,round_losses,current_win_streak,best_win_streak,ink_level,pen_elo FROM player_profiles WHERE player_id=$1",[playerId]),
