@@ -29,3 +29,12 @@ test("authoritative match snapshots restore physics state and reconnect grace",(
  restored.setConnected("p0",true);
  assert.equal(restored.disconnects.has("p0"),false);
 });
+
+test("selected pen identity and server balance stats are included in match snapshots",()=>{
+ const m=new MatchRuntime({matchId:"pen-stats",players:[{id:"p0",name:"A",penId:"crystal-ballpoint",mass:1,power:3.2},{id:"p1",name:"B",penId:"mechanical-pencil",mass:.7,power:3.9}],mode:"duel"});
+ const snapshot=m.snapshot();
+ assert.equal(snapshot.players[0].penId,"crystal-ballpoint");
+ assert.equal(snapshot.players[1].penId,"mechanical-pencil");
+ assert.equal(snapshot.players[1].mass,.7);
+ assert.equal(snapshot.players[1].power,3.9);
+});
