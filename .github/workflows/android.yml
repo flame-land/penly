@@ -21,6 +21,8 @@ jobs:
           cp game-data.js www/game-data.js
           cp game-rules.js www/game-rules.js
           cp player-profile.js www/player-profile.js
+          mkdir -p www/platform
+          cp platform/device-compat.js www/platform/device-compat.js
           cp pen-renderer.js www/pen-renderer.js
           curl -L https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
