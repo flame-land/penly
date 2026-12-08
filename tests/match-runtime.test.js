@@ -12,3 +12,20 @@ test("match completion requires server-side score target",()=>{const m=new Match
 test("10-player server simulation remains finite under repeated physics ticks",()=>{const m=new MatchRuntime({matchId:"stress-10",players:roster(10),mode:"ffa"});m.flick("p0",{offset:.35,dx:1.2,dz:.8});for(let i=0;i<180;i++)m.advance(1/60);const state=m.snapshot();assert.equal(state.pens.length,10);assert.ok(state.pens.every(p=>[p.x,p.z,p.a,p.vx,p.vz,p.w].every(Number.isFinite)));});
 test("expired disconnect remains eliminated after the next round reset",()=>{let now=1000;const m=new MatchRuntime({matchId:"reconnect",players:roster(3),mode:"ffa",now:()=>now});m.setConnected("p2",false);now+=DISCONNECT_GRACE_MS+1;m.advance();assert.equal(m.pens[2].f,1);m.finishRound("p0");now+=1201;m.advance();assert.equal(m.pens[2].f,1);assert.notEqual(m.snapshot().turnPlayerId,"p2");});
 test("all disconnected participants abort instead of looping empty rounds",()=>{let now=1000;const m=new MatchRuntime({matchId:"all-offline",players:roster(2),mode:"duel",now:()=>now});m.setConnected("p0",false);m.setConnected("p1",false);now+=DISCONNECT_GRACE_MS+1;m.advance();assert.equal(m.status,"aborted");});
+
+test("authoritative match snapshots restore physics state and reconnect grace",()=>{
+ let now=5000;
+ const original=new MatchRuntime({matchId:"recover-me",players:roster(3),mode:"ffa",now:()=>now});
+ original.flick("p0",{offset:.3,dx:1.1,dz:.4});
+ for(let i=0;i<18;i++)original.advance(1/60);
+ original.forfeited.add("p2");
+ const saved=original.snapshot();
+ const restored=new MatchRuntime({matchId:"recover-me",players:roster(3),mode:"ffa",now:()=>now,initialSnapshot:saved});
+ assert.equal(restored.phase,saved.phase);
+ assert.deepEqual(restored.snapshot().pens.map(p=>[p.x,p.z,p.vx,p.vz]),saved.pens.map(p=>[p.x,p.z,p.vx,p.vz]));
+ assert.ok(restored.disconnects.has("p0"));
+ assert.ok(restored.disconnects.has("p1"));
+ assert.equal(restored.forfeited.has("p2"),true);
+ restored.setConnected("p0",true);
+ assert.equal(restored.disconnects.has("p0"),false);
+});
