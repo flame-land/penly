@@ -8,7 +8,7 @@ The current local profile/collection system remains a development fallback. It i
 
 ## Database
 
-Initial target: PostgreSQL. The schema migration is stored at `database/migrations/001_initial.sql`.
+Initial target: PostgreSQL. The schema migration is stored at `server/migrations/001_initial_schema.sql`.
 
 The database is private to the backend. The browser must never connect directly to PostgreSQL or receive database credentials.
 
@@ -36,7 +36,7 @@ The database is private to the backend. The browser must never connect directly 
 - `matches`: server-created match, mode, rules/physics versions and final status.
 - `match_players`: seat, score and result for each participant.
 
-The SQL migration defines foreign keys, uniqueness and basic range checks. Application-level transactions must still enforce valid match transitions and reward policy.
+The SQL migrations in `server/migrations/` define the pen catalogue seed plus foreign keys, uniqueness and basic range checks. Application-level transactions must still enforce valid match transitions and reward policy.
 
 ## Transaction rules
 
