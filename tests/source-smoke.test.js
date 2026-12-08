@@ -49,7 +49,7 @@ test("ordered database migrations include account deletion support",()=>{
 
 test("online renderer consumes server snapshots and routes flicks to the server",()=>{
   assert.match(html,/window\.PEN_GAME_ONLINE=Object\.freeze/);
-  assert.match(html,/PEN_GAME_ONLINE\.initialize/);
+  assert.match(html,/async initialize\(options=\{\}\)/);
   assert.match(html,/onlineClient\.flick\(onlineMatchId/);
   assert.match(html,/snapshot\.turnPlayerId/);
 });
