@@ -3,7 +3,7 @@
 "use strict";
 function create({apiOrigin,session=()=>root.PEN_DISCORD_SESSION,onEvent=()=>{},onClose=()=>{}}={}){
  let socket=null,sequence=0;
- const origin=String(apiOrigin||root.PEN_FIGHT_API_ORIGIN||"").replace(/\/$/,"");
+ const origin=String(apiOrigin||root.PEN_FIGHT_API_ORIGIN||(root.location&&root.location.origin)||"").replace(/\/$/,"");
  function token(){const s=session();if(!s||!s.sessionToken)throw new Error("AUTH_REQUIRED");return s.sessionToken;}
  async function request(path,{method="GET",body}={}){
   if(!origin)throw new Error("API_ORIGIN_NOT_CONFIGURED");
@@ -21,11 +21,11 @@ function create({apiOrigin,session=()=>root.PEN_DISCORD_SESSION,onEvent=()=>{},o
    const timeout=setTimeout(()=>reject(new Error("WS_AUTH_TIMEOUT")),8000);
    socket.addEventListener("open",()=>socket.send(JSON.stringify({type:"auth",token:token()})),{once:true});
    socket.addEventListener("message",ev=>{let msg;try{msg=JSON.parse(ev.data);}catch{return;}
-    if(msg.type==="session.ready"){clearTimeout(timeout);resolve();}
+    if(msg.type==="session.ready"&&!settled){settled=true;clearTimeout(timeout);resolve();}
     onEvent(msg);
    });
-   socket.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("WS_CONNECTION_FAILED"));},{once:true});
-   socket.addEventListener("close",ev=>{clearTimeout(timeout);onClose(ev);});
+   socket.addEventListener("error",()=>fail(new Error("WS_CONNECTION_FAILED")),{once:true});
+   socket.addEventListener("close",ev=>{if(!settled)fail(new Error("WS_CLOSED_BEFORE_AUTH"));onClose(ev);});
   });
  }
  function send(type,data={}){if(!socket||socket.readyState!==WebSocket.OPEN)throw new Error("WS_NOT_CONNECTED");socket.send(JSON.stringify({type,...data}));}
@@ -40,9 +40,9 @@ function create({apiOrigin,session=()=>root.PEN_DISCORD_SESSION,onEvent=()=>{},o
   leaveRoom:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/leave",{method:"POST",body:{}}),
   rotateInvite:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/invite/rotate",{method:"POST",body:{}}),
   reconnectRoom:id=>request("/v1/rooms/"+encodeURIComponent(id)+"/reconnect",{method:"POST",body:{}}),
-  queue:mode=>request("/v1/matchmaking/join",{method:"POST",body:{mode}}),
+  queue:mode=>request("/v1/matchmaking/join",{method:"POST",body:{mode}}),\n  profile:()=>request("/v1/me"),\n  matchHistory:limit=>request("/v1/me/matches?limit="+encodeURIComponent(limit||20)),\n  getPens:()=>request("/v1/pens"),
   leaveQueue:()=>request("/v1/matchmaking/leave",{method:"POST",body:{}}),
-  subscribeRoom:id=>send("room.subscribe",{roomId:id}),
+  subscribeRoom:id=>send("room.subscribe",{roomId:id}),\n  subscribeMatch:id=>send("match.subscribe",{matchId:id}),
   subscribeMatch:id=>send("match.subscribe",{matchId:id}),
   setReadyLive:ready=>send("room.ready",{ready:!!ready}),
   flick:(matchId,offset,dx,dz)=>send("match.input",{matchId,sequence:++sequence,offset,dx,dz}),
