@@ -33,6 +33,7 @@ function create({apiOrigin,session=()=>root.PEN_DISCORD_SESSION,onEvent=()=>{},o
    current.addEventListener("message",event=>{
     let msg;try{msg=JSON.parse(event.data);}catch{return;}
     if(msg.type==="session.ready"&&!settled){settled=true;clearTimeout(timeout);connectPromise=null;resolve();}
+    else if(msg.type==="error"&&!settled){fail(new Error(msg.code||"WS_AUTH_FAILED"));}
     try{onEvent(msg);}catch{}
    });
    current.addEventListener("error",()=>fail(new Error("WS_CONNECTION_FAILED")),{once:true});
