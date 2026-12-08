@@ -235,7 +235,7 @@ async function handleApi(req,res,url){
    const active=await db.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);if(active.rowCount)throw httpError(409,"MATCH_ALREADY_ACTIVE");
    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",["penfight_queue_"+mode]);
    await db.query("INSERT INTO matchmaking_queue(player_id,mode) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET mode=EXCLUDED.mode,queued_at=NOW()",[playerId,mode]);
-   const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2 FOR UPDATE OF q",[mode,mode==="duel"?2:10]);
+   const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2",[mode,mode==="duel"?2:10]);
    const min=mode==="duel"?2:3;if(q.rowCount<min)return null;
    const players=q.rows.map(x=>({id:x.player_id,name:x.display_name}));await lockPlayers(db,players.map(x=>x.id));const id=await createMatchRecord(db,players,mode);
    await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);return {id,players};
