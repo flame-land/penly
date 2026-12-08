@@ -64,7 +64,7 @@ async function lockPlayers(db,playerIds){
 }
 async function createMatchRecord(db,players,mode){
  const matchId=crypto.randomUUID();await db.query("INSERT INTO matches(id,mode,status,ruleset_version,physics_version) VALUES($1,$2,'active',1,1)",[matchId,mode]);
- for(let i=0;i<players.length;i++)await db.query("INSERT INTO match_players(match_id,player_id,seat) VALUES($1,$2,$3)",[matchId,players[i].id,i+1]);
+ for(let i=0;i<players.length;i++)await db.query("INSERT INTO match_players(match_id,player_id,seat,pen_id,pen_mass,pen_power) VALUES($1,$2,$3,$4,$5,$6)",[matchId,players[i].id,i+1,players[i].penId||null,players[i].mass||1,players[i].power||3.2]);
  return matchId;
 }
 function startRuntime(matchId,players,mode,initialSnapshot=null){
@@ -132,13 +132,18 @@ async function handleApi(req,res,url){
    const display=String(user.global_name||user.username||"Player").slice(0,64);
    await db.query("INSERT INTO player_profiles(player_id,display_name,avatar_hash) VALUES($1,$2,$3) ON CONFLICT(player_id) DO UPDATE SET display_name=EXCLUDED.display_name,avatar_hash=EXCLUDED.avatar_hash,updated_at=NOW()",[pid,display,user.avatar||null]);
    const owned=await db.query("SELECT 1 FROM player_pens WHERE player_id=$1 LIMIT 1",[pid]);
-   if(!owned.rowCount){const starter=await db.query("SELECT pen_id FROM pens WHERE enabled=TRUE ORDER BY random() LIMIT 1");if(starter.rowCount)await db.query("INSERT INTO player_pens(player_id,pen_id,unlock_source) VALUES($1,$2,'starter') ON CONFLICT DO NOTHING",[pid,starter.rows[0].pen_id]);}
+   if(!owned.rowCount){
+    const starter=await db.query("SELECT pen_id FROM pens WHERE enabled=TRUE ORDER BY random() LIMIT 1");
+    if(starter.rowCount){await db.query("INSERT INTO player_pens(player_id,pen_id,unlock_source) VALUES($1,$2,'starter') ON CONFLICT DO NOTHING",[pid,starter.rows[0].pen_id]);await db.query("UPDATE player_profiles SET selected_pen_id=COALESCE(selected_pen_id,$2) WHERE player_id=$1",[pid,starter.rows[0].pen_id]);}
+   }else{
+    await db.query("UPDATE player_profiles SET selected_pen_id=COALESCE(selected_pen_id,(SELECT pen_id FROM player_pens WHERE player_id=$1 ORDER BY unlocked_at LIMIT 1)) WHERE player_id=$1",[pid]);
+   }
    return pid;
   });
   return json(res,200,{access_token:token.access_token,session_token:sessionToken(playerId,String(user.id)),player:{id:playerId,displayName:String(user.global_name||user.username||"Player"),avatar:user.avatar||null},discordUserId:String(user.id),expiresIn:SESSION_TTL});
  }
  if(req.method==="GET"&&url.pathname==="/v1/pens"){
-  const r=await pool.query("SELECT pen_id,display_name,game_data_key FROM pens WHERE enabled=TRUE ORDER BY display_name");
+  const r=await pool.query("SELECT pen_id,display_name,game_data_key,mass,power FROM pens WHERE enabled=TRUE ORDER BY display_name");
   return json(res,200,{pens:r.rows});
  }
  const session=await auth(req),playerId=session.playerId;rateLimit("player:"+playerId,180,60000);
@@ -155,13 +160,20 @@ async function handleApi(req,res,url){
   for(const peer of peers)if(peer.playerId===playerId)peer.ws.close(4003,"ACCOUNT_DELETED");
   return json(res,200,{deleted:true});
  }
+ if(req.method==="POST"&&url.pathname==="/v1/me/pen"){
+  const b=await body(req),penId=String(b.penId||"");
+  if(!/^[a-z0-9-]{1,64}$/.test(penId))throw httpError(400,"INVALID_PEN_ID");
+  const changed=await pool.query("UPDATE player_profiles SET selected_pen_id=$2,updated_at=NOW() WHERE player_id=$1 AND EXISTS(SELECT 1 FROM player_pens WHERE player_id=$1 AND pen_id=$2)",[playerId,penId]);
+  if(!changed.rowCount)throw httpError(403,"PEN_NOT_OWNED");
+  return json(res,200,{selectedPenId:penId});
+ }
  if(req.method==="GET"&&url.pathname==="/v1/me"){
   const [p,coins,pens]=await Promise.all([
-   pool.query("SELECT display_name,avatar_hash,matches_played,wins,losses,round_wins,round_losses,current_win_streak,best_win_streak,ink_level,pen_elo FROM player_profiles WHERE player_id=$1",[playerId]),
+   pool.query("SELECT display_name,avatar_hash,matches_played,wins,losses,round_wins,round_losses,current_win_streak,best_win_streak,ink_level,pen_elo,selected_pen_id FROM player_profiles WHERE player_id=$1",[playerId]),
    pool.query("SELECT COALESCE(SUM(amount),0)::bigint AS balance FROM wallet_ledger WHERE player_id=$1",[playerId]),
    pool.query("SELECT pen_id FROM player_pens WHERE player_id=$1 ORDER BY unlocked_at",[playerId])
   ]);
-  return json(res,200,{profile:p.rows[0],inkCoins:Number(coins.rows[0].balance),ownedPens:pens.rows.map(x=>x.pen_id)});
+  return json(res,200,{profile:p.rows[0],inkCoins:Number(coins.rows[0].balance),ownedPens:pens.rows.map(x=>x.pen_id),selectedPenId:p.rows[0]&&p.rows[0].selected_pen_id||null});
  }
  if(req.method==="GET"&&url.pathname==="/v1/me/matches"){
   const limit=Math.max(1,Math.min(50,Number(url.searchParams.get("limit")||20)));
@@ -218,9 +230,9 @@ async function handleApi(req,res,url){
    const prepared=await transaction(async db=>{
     const roomQ=await db.query("SELECT * FROM rooms WHERE id=$1 FOR UPDATE",[roomId]);if(!roomQ.rowCount||roomQ.rows[0].host_player_id!==playerId)throw httpError(403,"HOST_ONLY");
     const room=roomQ.rows[0];if(room.status!=="open")throw httpError(409,"ROOM_NOT_OPEN");
-    const members=await db.query("SELECT m.player_id,p.display_name,m.ready FROM room_members m JOIN player_profiles p ON p.player_id=m.player_id WHERE m.room_id=$1 ORDER BY m.seat",[roomId]);
+    const members=await db.query("SELECT m.player_id,p.display_name,m.ready,p.selected_pen_id,pen.mass,pen.power FROM room_members m JOIN player_profiles p ON p.player_id=m.player_id LEFT JOIN pens pen ON pen.pen_id=p.selected_pen_id WHERE m.room_id=$1 ORDER BY m.seat",[roomId]);
     const min=room.mode==="duel"?2:3;if(members.rowCount<min||members.rowCount>room.max_players||members.rows.some(x=>!x.ready))throw httpError(409,"ROOM_NOT_READY");
-    const players=members.rows.map(x=>({id:x.player_id,name:x.display_name}));
+    const players=members.rows.map(x=>({id:x.player_id,name:x.display_name,penId:x.selected_pen_id,mass:Number(x.mass)||1,power:Number(x.power)||3.2}));
     await lockPlayers(db,players.map(x=>x.id));
     await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);
     const matchId=await createMatchRecord(db,players,room.mode);
@@ -249,9 +261,9 @@ async function handleApi(req,res,url){
    const active=await db.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);if(active.rowCount)throw httpError(409,"MATCH_ALREADY_ACTIVE");
    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",["penfight_queue_"+mode]);
    await db.query("INSERT INTO matchmaking_queue(player_id,mode) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET mode=EXCLUDED.mode,queued_at=NOW()",[playerId,mode]);
-   const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2",[mode,mode==="duel"?2:10]);
+   const q=await db.query("SELECT q.player_id,p.display_name,p.selected_pen_id,pen.mass,pen.power FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id LEFT JOIN pens pen ON pen.pen_id=p.selected_pen_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2",[mode,mode==="duel"?2:10]);
    const min=mode==="duel"?2:3;if(q.rowCount<min)return null;
-   const players=q.rows.map(x=>({id:x.player_id,name:x.display_name}));await lockPlayers(db,players.map(x=>x.id));const id=await createMatchRecord(db,players,mode);
+   const players=q.rows.map(x=>({id:x.player_id,name:x.display_name,penId:x.selected_pen_id,mass:Number(x.mass)||1,power:Number(x.power)||3.2}));await lockPlayers(db,players.map(x=>x.id));const id=await createMatchRecord(db,players,mode);
    await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);return {id,players};
   });
   if(!match)return json(res,202,{status:"queued",mode});
@@ -336,10 +348,10 @@ async function boot(){
  for(const row of active.rows){
   try{
    if(!row.snapshot)throw new Error("NO_RECOVERY_SNAPSHOT");
-   const roster=await pool.query("SELECT mp.player_id,p.display_name FROM match_players mp JOIN player_profiles p ON p.player_id=mp.player_id WHERE mp.match_id=$1 ORDER BY mp.seat",[row.id]);
+   const roster=await pool.query("SELECT mp.player_id,p.display_name,mp.pen_id,mp.pen_mass,mp.pen_power FROM match_players mp JOIN player_profiles p ON p.player_id=mp.player_id WHERE mp.match_id=$1 ORDER BY mp.seat",[row.id]);
    if(roster.rowCount<2)throw new Error("INVALID_RECOVERY_ROSTER");
    const savedPlayers=new Map((row.snapshot.players||[]).map(p=>[p.id,p]));
-   const players=roster.rows.map(p=>{const saved=savedPlayers.get(p.player_id)||{};return{id:p.player_id,name:p.display_name,mass:saved.mass,power:saved.power};});
+   const players=roster.rows.map(p=>{const saved=savedPlayers.get(p.player_id)||{};return{id:p.player_id,name:p.display_name,penId:p.pen_id||saved.penId||null,mass:Number(p.pen_mass??saved.mass??1)||1,power:Number(p.pen_power??saved.power??3.2)||3.2};});
    startRuntime(row.id,players,row.mode,row.snapshot);
    process.stdout.write("Recovered match "+row.id+"\\n");
   }catch(error){
