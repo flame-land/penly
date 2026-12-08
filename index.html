@@ -412,8 +412,9 @@ window.PEN_GAME_ONLINE=Object.freeze({
   return platform;
  },
  attach(client,playerId,catalog=[],onEvent){
-  onlineClient=client;onlinePlayerId=String(playerId||'');onlineCatalog=Array.isArray(catalog)?catalog.slice():[];
-  onlineEventHandler=typeof onEvent==='function'?onEvent:()=>{};
+  if(!client||!playerId)throw new Error('ONLINE_IDENTITY_REQUIRED');
+  onlineClient=client;onlinePlayerId=String(playerId);onlineCatalog=Array.isArray(catalog)?catalog.slice():[];
+  onlineEventHandler=typeof onEvent==='function'?onEvent:onlineEventHandler;
   return true;
  },
  applySnapshot:applyOnlineSnapshot,
@@ -454,7 +455,7 @@ window.PEN_GAME_ONLINE=Object.freeze({
  },
  async setReady(roomId,ready){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.setReady(roomId,ready);},
  async leaveParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.leaveRoom(roomId);},
- close(){if(onlineClient)onlineClient.close();onlineClient=null;onlineMode=false;onlineMatchId=null;onlineTurnPlayerId=null;onlineRosterKey='';mainDesk.scale.set(1,1,1);}
+ close(){if(onlineClient)onlineClient.close();onlineClient=null;disposeOnlinePens();onlineMode=false;onlineMatchId=null;onlineTurnPlayerId=null;onlineRosterKey='';onlinePlayerId=null;mainDesk.scale.set(1,1,1);phase='menu';mode='bench';turn=0;$('menu').style.display='';}
 });
 
 </script></body></html>
