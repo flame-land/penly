@@ -27,13 +27,17 @@ Apply migrations in order:
 1. `server/migrations/001_initial_schema.sql`
 2. `server/migrations/002_seed_pen_catalog.sql`
 3. `server/migrations/003_rooms_and_matchmaking.sql`
-4. `server/migrations/004_account_deletion.sql`\n5. `server/migrations/005_selected_pen_stats.sql`\n6. `server/migrations/006_match_pen_snapshots.sql`
+4. `server/migrations/004_account_deletion.sql`
+5. `server/migrations/005_selected_pen_stats.sql`
+6. `server/migrations/006_match_pen_snapshots.sql`
 
 The service does not automatically run schema migrations at boot. Run `npm run migrate` before starting the API. The runner applies ordered SQL files under `server/migrations/`, records SHA-256 checksums in `schema_migrations`, serializes concurrent migration attempts with a PostgreSQL advisory lock, and refuses edits to already-applied migrations.
 
 ## API surface
 - `POST /api/discord/token`: exchange Activity authorization code, verify Discord user identity, create/load internal player, return short-lived Pen Fight session.
-- `GET /v1/me`: authenticated profile, wallet ledger balance, owned pens and selected pen.\n- `POST /v1/me/pen`: select an already-owned pen; server validates ownership.\n- `GET /v1/pens`: public catalogue including server-owned mass/power values.
+- `GET /v1/me`: authenticated profile, wallet ledger balance, owned pens and selected pen.
+- `POST /v1/me/pen`: select an already-owned pen; server validates ownership.
+- `GET /v1/pens`: public catalogue including server-owned mass/power values.
 - `POST /v1/me/delete`: delete the authenticated account and its personal data; blocked while the player is in an active match.
 - `GET /v1/pens`: public enabled pen catalogue.
 - `POST /v1/rooms`: create private room and one-time invite code.
