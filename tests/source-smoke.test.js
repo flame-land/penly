@@ -6,7 +6,10 @@ const html=fs.readFileSync("index.html","utf8");
 test("inline game scripts parse",()=>{
   const scripts=[...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length>0,"expected at least one inline script");
-  for(const [i,m] of scripts.entries())assert.doesNotThrow(()=>new vm.Script(m[1],{filename:"index-inline-"+i+".js"}));
+  for(const [i,m] of scripts.entries()){
+    const filename="index-inline-"+i+".js";
+    try{new vm.Script(m[1],{filename});}catch(error){throw new Error(filename+": "+error.stack);}
+  }
 });
 test("all local browser modules referenced by the page exist",()=>{
   const refs=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]).filter(p=>!/^https?:/i.test(p));
