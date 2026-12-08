@@ -11,7 +11,7 @@ class MatchRuntime{
   if(new Set(players.map(p=>p.id)).size!==players.length||players.some(p=>!p.id))throw new Error("Player IDs must be unique");
   if(mode!=="duel"&&mode!=="ffa")throw new Error("Invalid match mode");
   if(mode==="duel"&&players.length!==2||mode==="ffa"&&players.length<3)throw new Error("Player count does not match mode");
-  this.matchId=matchId;this.players=players.map(p=>({id:String(p.id),name:String(p.name||"Player"),mass:clamp(Number(p.mass)||1,.7,1.6),power:clamp(Number(p.power)||3.2,2.6,3.9)}));
+  this.matchId=matchId;this.players=players.map(p=>({id:String(p.id),name:String(p.name||"Player"),penId:p.penId?String(p.penId):null,mass:clamp(Number(p.mass)||1,.7,1.6),power:clamp(Number(p.power)||3.2,2.6,3.9)}));
   this.mode=mode;this.arena=getArenaSpec(players.length);this.onUpdate=onUpdate;this.onComplete=onComplete;this.onAbort=onAbort;this.now=now;
   this.scores=Object.fromEntries(this.players.map(p=>[p.id,0]));this.turnIndex=0;this.round=1;this.phase="aim";this.status="active";this.still=0;this.elapsed=0;this.tickNo=0;this.disconnects=new Map();this.forfeited=new Set();this.interval=null;
   this.pens=this.players.map((player,index)=>this.makePen(player,index));
@@ -111,7 +111,7 @@ class MatchRuntime{
   if(this.now()-this.breakAt>=1200)this.resetRound(true);
  }
  snapshot(){
-  return {matchId:this.matchId,mode:this.mode,status:this.status,phase:this.phase,round:this.round,targetScore:TARGET_SCORE,turnPlayerId:this.players[this.turnIndex]&&this.players[this.turnIndex].id,scores:{...this.scores},arena:this.arena,players:this.players.map(p=>({id:p.id,name:p.name,mass:p.mass,power:p.power})),turnIndex:this.turnIndex,still:this.still,elapsed:this.elapsed,forfeited:[...this.forfeited],pens:this.pens.map(p=>({playerId:p.playerId,x:p.x,z:p.z,a:p.a,vx:p.vx,vz:p.vz,w:p.w,y:p.y,vy:p.vy,tilt:p.tilt,eliminated:!!p.f})),serverTick:this.tickNo};
+  return {matchId:this.matchId,mode:this.mode,status:this.status,phase:this.phase,round:this.round,targetScore:TARGET_SCORE,turnPlayerId:this.players[this.turnIndex]&&this.players[this.turnIndex].id,scores:{...this.scores},arena:this.arena,players:this.players.map(p=>({id:p.id,name:p.name,penId:p.penId,mass:p.mass,power:p.power})),turnIndex:this.turnIndex,still:this.still,elapsed:this.elapsed,forfeited:[...this.forfeited],pens:this.pens.map(p=>({playerId:p.playerId,x:p.x,z:p.z,a:p.a,vx:p.vx,vz:p.vz,w:p.w,y:p.y,vy:p.vy,tilt:p.tilt,eliminated:!!p.f})),serverTick:this.tickNo};
  }
 }
 module.exports={MatchRuntime,DISCONNECT_GRACE_MS,TARGET_SCORE};
