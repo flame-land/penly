@@ -316,10 +316,11 @@ wss.on("connection",ws=>{
  ws.on("close",()=>{
   clearTimeout(timeout);peers.delete(peer);
   if(peer.playerId){
-   const stillConnected=[...peers].some(other=>other!==peer&&other.playerId===peer.playerId);
-   if(!stillConnected){
-    if(peer.roomId)pool.query("UPDATE room_members SET connected=FALSE,disconnected_at=NOW() WHERE player_id=$1 AND room_id=$2",[peer.playerId,peer.roomId]).catch(()=>{});
-    for(const rt of runtimes.values())rt.setConnected(peer.playerId,false);
+   const stillInRoom=peer.roomId&&[...peers].some(other=>other!==peer&&other.playerId===peer.playerId&&other.roomId===peer.roomId);
+   if(peer.roomId&&!stillInRoom)pool.query("UPDATE room_members SET connected=FALSE,disconnected_at=NOW() WHERE player_id=$1 AND room_id=$2",[peer.playerId,peer.roomId]).catch(()=>{});
+   for(const rt of runtimes.values()){
+    const stillInMatch=[...peers].some(other=>other!==peer&&other.playerId===peer.playerId&&other.matchId===rt.matchId);
+    if(!stillInMatch)rt.setConnected(peer.playerId,false);
    }
    if(peer.roomId)roomSnapshot(pool,peer.roomId).then(room=>broadcastRoom(peer.roomId,"room.state",{room})).catch(()=>{});
   }
