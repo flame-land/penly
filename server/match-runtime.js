@@ -46,10 +46,20 @@ class MatchRuntime{
   if(connected)this.disconnects.delete(playerId);else if(!this.disconnects.has(playerId))this.disconnects.set(playerId,this.now());
  }
  advance(dt=TICK){
-  if(this.status!=="active"||this.phase!=="moving")return this.snapshot();
+  if(this.status!=="active")return this.snapshot();
+  let disconnected=false;
+  for(const [id,at] of this.disconnects){if(this.now()-at>=DISCONNECT_GRACE_MS){const p=this.pens.find(x=>x.playerId===id);if(p&&!p.f){p.f=1;disconnected=true;}this.disconnects.delete(id);}}
+  if(this.phase==="round-break"){this.advanceBreak();if(this.phase==="aim")this.onUpdate(this.snapshot());return this.snapshot();}
+  if(this.phase==="aim"){
+   const survivors=this.pens.filter(p=>!p.f);
+   if(survivors.length<=1){this.finishRound(survivors[0]&&survivors[0].playerId||null);return this.snapshot();}
+   if(disconnected&&this.pens[this.turnIndex].f)this.turnIndex=nextActiveTurn(this.turnIndex,this.pens.map(p=>({eliminated:!!p.f})));
+   if(disconnected)this.onUpdate(this.snapshot());
+   return this.snapshot();
+  }
+  if(this.phase!=="moving")return this.snapshot();
   for(let i=0;i<6;i++)this.physics.step(dt/6);
   this.elapsed+=dt;this.tickNo++;
-  for(const [id,at] of this.disconnects){if(this.now()-at>=DISCONNECT_GRACE_MS){const p=this.pens.find(x=>x.playerId===id);if(p)p.f=1;this.disconnects.delete(id);}}
   if(this.elapsed>15){for(const p of this.pens)if(!p.f){p.vx=p.vz=p.w=p.vy=0;p.y=Math.max(0,p.y);}}
   const survivors=this.pens.filter(p=>!p.f),moving=this.physics.moving();
   if(!moving){this.still+=dt;}else this.still=0;
