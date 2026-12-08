@@ -23,6 +23,10 @@ jobs:
           cp player-profile.js www/player-profile.js
           mkdir -p www/platform
           cp platform/device-compat.js www/platform/device-compat.js
+          cp platform/discord-activity.js www/platform/discord-activity.js
+          mkdir -p www/physics www/shared
+          cp physics/pen-physics.js www/physics/pen-physics.js
+          cp shared/arena-layout.js www/shared/arena-layout.js
           cp pen-renderer.js www/pen-renderer.js
           curl -L https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
