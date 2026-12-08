@@ -125,7 +125,7 @@ async function handleApi(req,res,url){
    if(!owned.rowCount){const starter=await db.query("SELECT pen_id FROM pens WHERE enabled=TRUE ORDER BY random() LIMIT 1");if(starter.rowCount)await db.query("INSERT INTO player_pens(player_id,pen_id,unlock_source) VALUES($1,$2,'starter') ON CONFLICT DO NOTHING",[pid,starter.rows[0].pen_id]);}
    return pid;
   });
-  return json(res,200,{access_token:token.access_token,session_token:sessionToken(playerId,String(user.id)),player:{id:playerId,displayName:String(user.global_name||user.username||"Player"),avatar:user.avatar||null},expiresIn:SESSION_TTL});
+  return json(res,200,{access_token:token.access_token,session_token:sessionToken(playerId,String(user.id)),player:{id:playerId,displayName:String(user.global_name||user.username||"Player"),avatar:user.avatar||null},discordUserId:String(user.id),expiresIn:SESSION_TTL});
  }
  if(req.method==="GET"&&url.pathname==="/v1/pens"){
   const r=await pool.query("SELECT pen_id,display_name,game_data_key FROM pens WHERE enabled=TRUE ORDER BY display_name");
@@ -169,7 +169,7 @@ async function handleApi(req,res,url){
   const roomId=roomMatch[1],action=roomMatch[2]||"get";if(!UUID.test(roomId))throw httpError(400,"INVALID_ROOM_ID");await ensureMember(pool,roomId,playerId);
   if(req.method==="GET"&&action==="get")return json(res,200,{room:await roomSnapshot(pool,roomId)});
   if(req.method==="POST"&&action==="ready"){
-   const b=await body(req);await pool.query("UPDATE room_members SET ready=$3 WHERE room_id=$1 AND player_id=$2",[roomId,playerId,!!b.ready]);const room=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room});return json(res,200,{room});
+   const b=await body(req);const changed=await pool.query("UPDATE room_members SET ready=$3 WHERE room_id=$1 AND player_id=$2 AND EXISTS(SELECT 1 FROM rooms WHERE id=$1 AND status='open')",[roomId,playerId,!!b.ready]);if(!changed.rowCount)throw httpError(409,"ROOM_NOT_OPEN");const room=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room});return json(res,200,{room});
   }
   if(req.method==="POST"&&action==="settings"){
    const b=await body(req);const room=await pool.query("SELECT host_player_id FROM rooms WHERE id=$1 AND status='open'",[roomId]);if(!room.rowCount||room.rows[0].host_player_id!==playerId)throw httpError(403,"HOST_ONLY");
@@ -231,6 +231,7 @@ async function handleApi(req,res,url){
 }
 async function handler(req,res){
  cors(req,res);try{
+  if(req.method!=="OPTIONS")rateLimit("api:"+req.socket.remoteAddress,240,60000);
   const url=new URL(req.url,"http://localhost");
   if(req.method==="OPTIONS"){res.writeHead(204);res.end();return;}
   if(!originAllowed(req))return json(res,403,{error:"ORIGIN_NOT_ALLOWED"});
@@ -275,7 +276,7 @@ wss.on("connection",ws=>{
    }
    if(msg.type==="room.ready"){
     if(!peer.roomId)throw httpError(403,"ROOM_NOT_SUBSCRIBED");
-    await pool.query("UPDATE room_members SET ready=$3 WHERE room_id=$1 AND player_id=$2",[peer.roomId,peer.playerId,!!msg.ready]);
+    const changed=await pool.query("UPDATE room_members SET ready=$3 WHERE room_id=$1 AND player_id=$2 AND EXISTS(SELECT 1 FROM rooms WHERE id=$1 AND status='open')",[peer.roomId,peer.playerId,!!msg.ready]);if(!changed.rowCount)throw httpError(409,"ROOM_NOT_OPEN");
     const room=await roomSnapshot(pool,peer.roomId);broadcastRoom(peer.roomId,"room.state",{room});return;
    }
    throw httpError(400,"UNKNOWN_MESSAGE");
@@ -297,7 +298,8 @@ async function boot(){
  await pool.query("SELECT 1");
  // In-memory match runtimes cannot survive a process restart. Abort them safely; no client may resume stale state.
  await pool.query("UPDATE matches SET status='aborted' WHERE status='active'");
- await pool.query("UPDATE rooms SET status='open',updated_at=NOW() WHERE status='in_match'");
+ await pool.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE status='in_match'");
+ await pool.query("UPDATE room_members SET ready=FALSE,connected=FALSE,disconnected_at=NOW() WHERE room_id IN (SELECT id FROM rooms WHERE status='open')");
  server.listen(PORT,()=>process.stdout.write("Pen Fight API listening on "+PORT+"\\n"));
 }
 if(require.main===module)boot().catch(err=>{process.stderr.write("startup failed: "+err.message+"\\n");process.exit(1);});
