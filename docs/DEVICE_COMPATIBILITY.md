@@ -1,28 +1,30 @@
 # Pen Fight — Device Compatibility
 
-## Target
-The client should run on current Android/iOS phones and tablets, desktop browsers, and Discord Activity surfaces. A device must not be classified by brand or user-agent string; capability detection is the source of truth.
-
 ## Implemented foundation
-- `platform/device-compat.js` detects WebGL support, viewport dimensions, DPR and touch capability.
-- It provides conservative renderer settings for small/mobile viewports and caps high-resolution rendering at 1.5 DPR.
-- It does not collect device identifiers, user-agent strings, location, or transmit/store capability data.
-- Automated tests cover unsupported WebGL, touch devices, high-DPR caps and identifier minimization.
+- Capability detection for WebGL, viewport, DPR and touch input.
+- Conservative renderer recommendations for mobile/small screens and a 1.5 DPR cap for high-resolution displays.
+- No user-agent, device ID, location or hardware identifier collection.
+- Automated unit tests for unsupported WebGL, touch devices, high-DPR settings and data minimization.
+- Server-side 2–10-player simulation stress test added to the Node test suite.
 
-## Still required before claiming broad compatibility
-- Test real devices and browsers: Android Chrome, iOS Safari, desktop Chrome/Firefox/Safari/Edge, Discord desktop and mobile Activity.
-- Test portrait/landscape, safe areas, browser zoom, resize/orientation changes and virtual keyboard behavior.
-- Validate pointer capture, touch cancellation, multi-touch gestures and mouse input.
-- Exercise WebGL context loss/restoration, memory pressure, tab backgrounding and audio suspension.
-- Benchmark 2-player and 10-player scenes on low-, mid- and high-tier devices.
-- Provide a visible unsupported-browser message and a recovery path if WebGL is unavailable.
-- Verify every viewport keeps controls reachable and no HUD/menu content is clipped.
+## Not certified
+The 10-player test is a Node simulation test, not a physical-device benchmark. It does not prove that ten 3D pen models, camera framing, audio and browser rendering will maintain acceptable frame pacing on a phone.
+
+## Required manual matrix
+- Android Chrome and Discord mobile Activity.
+- iOS Safari and Discord mobile Activity.
+- Desktop Chrome, Firefox, Safari and Edge.
+- Discord desktop Activity.
+- Portrait/landscape, safe areas, orientation changes, pointer capture and touch cancellation.
+- WebGL context loss/restoration, memory pressure, background/resume and audio suspension.
+- 2-player and 10-player scene performance on low-, mid- and high-tier devices.
+- Input latency, reconnect behavior and HUD reachability at small viewports.
 
 ## Performance policy
-- Preserve pen dimensions and physics constants across devices.
-- Adapt rendering quality and arena dimensions, not gameplay strength or collision scale.
-- Prefer stable frame pacing over maximum visual effects on constrained hardware.
-- Avoid creating one high-resolution render target per pen on low-memory devices.
+- Preserve pen scale and physics constants across devices.
+- Adapt render quality and arena dimensions, not gameplay strength or collision scale.
+- Prefer stable frame pacing over maximum visual effects.
+- Measure the real 3D scene separately from the server physics benchmark.
 
-## Explicit non-claims
-The capability module and automated tests are not a physical-device certification. No cross-device multiplayer or 10-player renderer is declared complete by this file.
+## Release claim
+Cross-device compatibility is not certified until the manual matrix and real-device performance targets pass.
