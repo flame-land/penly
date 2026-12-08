@@ -253,7 +253,8 @@ async function handleApi(req,res,url){
     if(!next.rowCount)await db.query("UPDATE rooms SET status='closed',updated_at=NOW() WHERE id=$1",[roomId]);
     else if(r.rows[0].host_player_id===playerId)await db.query("UPDATE rooms SET host_player_id=$2,updated_at=NOW() WHERE id=$1",[roomId,next.rows[0].player_id]);
    });
-   for(const peer of peers)if(peer.playerId===playerId&&peer.roomId===roomId)peer.roomId=null;\n   const snapshot=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room:snapshot});return json(res,200,{left:true,room:snapshot});
+   for(const peer of peers)if(peer.playerId===playerId&&peer.roomId===roomId)peer.roomId=null;
+   const snapshot=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room:snapshot});return json(res,200,{left:true,room:snapshot});
   }
  }
  if(req.method==="POST"&&url.pathname==="/v1/matchmaking/join"){
