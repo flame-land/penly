@@ -23,8 +23,24 @@ test("device capability profile is wired into renderer setup",()=>{
 });
 
 test("server runtime and authentication source parse",()=>{
-  for(const path of ["server/index.js","server/session.js","server/match-runtime.js","platform/online-client.js","platform/discord-activity.js"]){
+  for(const path of ["server/index.js","server/session.js","server/match-runtime.js","server/migrate.js","platform/online-client.js","platform/discord-activity.js","platform/pen-platform.js"]){
     const source=fs.readFileSync(path,"utf8");
     assert.doesNotThrow(()=>new vm.Script(source,{filename:path}),path+" must parse");
   }
+});
+
+test("platform bridge is loaded by web and Android builds without replacing the UI",()=>{
+  assert.match(html,/<script src="platform\/pen-platform\.js"><\/script>/);
+  const workflow=fs.readFileSync(".github/workflows/android.yml","utf8");
+  assert.match(workflow,/cp platform\/pen-platform\.js www\/platform\/pen-platform\.js/);
+});
+test("ordered database migrations include account deletion support",()=>{
+  const dir="server/migrations";
+  const files=fs.readdirSync(dir).filter(name=>/^\\d{3}_[a-z0-9_-]+\\.sql$/i.test(name)).sort();
+  assert.deepEqual(files,[
+    "001_initial_schema.sql",
+    "002_seed_pen_catalog.sql",
+    "003_rooms_and_matchmaking.sql",
+    "004_account_deletion.sql"
+  ]);
 });
