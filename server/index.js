@@ -145,6 +145,7 @@ async function handleApi(req,res,url){
   const active=await pool.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);
   if(active.rowCount)throw httpError(409,"ACCOUNT_DELETE_MATCH_ACTIVE");
   await transaction(async db=>{
+   await lockPlayers(db,[playerId]);
    await db.query("DELETE FROM rooms WHERE host_player_id=$1",[playerId]);
    await db.query("DELETE FROM matchmaking_queue WHERE player_id=$1",[playerId]);
    await db.query("DELETE FROM room_members WHERE player_id=$1",[playerId]);
