@@ -1,12 +1,17 @@
 {
   "name": "pen-fight",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Pen Fight shared game rules and compatibility tests",
+  "description": "Pen Fight game core, Activity backend and multiplayer services",
   "scripts": {
+    "start": "node server/index.js",
     "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.16.3",
+    "ws": "^8.18.3"
   }
 }
