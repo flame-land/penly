@@ -48,12 +48,20 @@ function sessionToken(playerId,discordUserId){return sign({playerId,discordUserI
 function send(ws,type,data={}){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}));}
 function broadcastRoom(roomId,type,data){for(const p of peers)if(p.roomId===roomId)send(p.ws,type,data);}
 function broadcastMatch(matchId,type,data){for(const p of peers)if(p.matchId===matchId)send(p.ws,type,data);}
+function broadcastRoomMatch(roomId,matchId,arena){for(const p of peers)if(p.roomId===roomId){p.matchId=matchId;send(p.ws,"room.match_started",{matchId,arena});}}
+function notifyMatchFound(players,matchId,runtime){for(const player of players){for(const p of peers)if(p.playerId===player.id){p.matchId=matchId;send(p.ws,"match.found",{matchId,snapshot:runtime.snapshot()});}}}
 async function roomSnapshot(db,roomId){
  const r=await db.query("SELECT r.id,r.host_player_id,r.mode,r.max_players,r.status,r.expires_at,m.player_id,m.seat,m.ready,m.connected,p.display_name FROM rooms r JOIN room_members m ON m.room_id=r.id JOIN player_profiles p ON p.player_id=m.player_id WHERE r.id=$1 ORDER BY m.seat",[roomId]);
  if(!r.rowCount)return null;const h=r.rows[0];
  return {id:h.id,hostPlayerId:h.host_player_id,mode:h.mode,maxPlayers:h.max_players,status:h.status,expiresAt:h.expires_at,members:r.rows.map(x=>({playerId:x.player_id,seat:x.seat,name:x.display_name,ready:x.ready,connected:x.connected}))};
 }
 async function ensureMember(db,roomId,playerId){const r=await db.query("SELECT 1 FROM room_members WHERE room_id=$1 AND player_id=$2",[roomId,playerId]);if(!r.rowCount)throw httpError(403,"NOT_ROOM_MEMBER");}
+async function lockPlayers(db,playerIds){
+ const ids=[...new Set(playerIds.map(String))].sort();
+ for(const id of ids)await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",["penfight_player_"+id]);
+ const active=await db.query("SELECT DISTINCT player_id FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=ANY($1::uuid[]) AND m.status IN ('starting','active')",[ids]);
+ if(active.rowCount)throw httpError(409,"PLAYER_ALREADY_IN_MATCH");
+}
 async function createMatchRecord(db,players,mode){
  const matchId=crypto.randomUUID();await db.query("INSERT INTO matches(id,mode,status,ruleset_version,physics_version) VALUES($1,$2,'active',1,1)",[matchId,mode]);
  for(let i=0;i<players.length;i++)await db.query("INSERT INTO match_players(match_id,player_id,seat) VALUES($1,$2,$3)",[matchId,players[i].id,i+1]);
@@ -199,12 +207,14 @@ async function handleApi(req,res,url){
     const members=await db.query("SELECT m.player_id,p.display_name,m.ready FROM room_members m JOIN player_profiles p ON p.player_id=m.player_id WHERE m.room_id=$1 ORDER BY m.seat",[roomId]);
     const min=room.mode==="duel"?2:3;if(members.rowCount<min||members.rowCount>room.max_players||members.rows.some(x=>!x.ready))throw httpError(409,"ROOM_NOT_READY");
     const players=members.rows.map(x=>({id:x.player_id,name:x.display_name}));
+    await lockPlayers(db,players.map(x=>x.id));
+    await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);
     const matchId=await createMatchRecord(db,players,room.mode);
     await db.query("UPDATE rooms SET status='in_match',active_match_id=$2,updated_at=NOW() WHERE id=$1",[roomId,matchId]);
     return {matchId,players,mode:room.mode};
    });
    const runtime=startRuntime(prepared.matchId,prepared.players,prepared.mode);
-   broadcastRoom(roomId,"room.match_started",{matchId:prepared.matchId,arena:runtime.arena});
+   broadcastRoomMatch(roomId,prepared.matchId,runtime.arena);
    return json(res,201,{matchId:prepared.matchId,snapshot:runtime.snapshot(),arena:getArenaSpec(prepared.players.length)});
   }
   if(req.method==="POST"&&action==="leave"){
@@ -225,13 +235,13 @@ async function handleApi(req,res,url){
    const active=await db.query("SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=$1 AND m.status IN ('starting','active') LIMIT 1",[playerId]);if(active.rowCount)throw httpError(409,"MATCH_ALREADY_ACTIVE");
    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",["penfight_queue_"+mode]);
    await db.query("INSERT INTO matchmaking_queue(player_id,mode) VALUES($1,$2) ON CONFLICT(player_id) DO UPDATE SET mode=EXCLUDED.mode,queued_at=NOW()",[playerId,mode]);
-   const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 ORDER BY q.queued_at LIMIT $2 FOR UPDATE OF q",[mode,mode==="duel"?2:10]);
+   const q=await db.query("SELECT q.player_id,p.display_name FROM matchmaking_queue q JOIN player_profiles p ON p.player_id=q.player_id WHERE q.mode=$1 AND NOT EXISTS(SELECT 1 FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.player_id=q.player_id AND m.status IN ('starting','active')) ORDER BY q.queued_at LIMIT $2 FOR UPDATE OF q",[mode,mode==="duel"?2:10]);
    const min=mode==="duel"?2:3;if(q.rowCount<min)return null;
    const players=q.rows.map(x=>({id:x.player_id,name:x.display_name}));const id=await createMatchRecord(db,players,mode);
    await db.query("DELETE FROM matchmaking_queue WHERE player_id=ANY($1::uuid[])",[players.map(x=>x.id)]);return {id,players};
   });
   if(!match)return json(res,202,{status:"queued",mode});
-  const runtime=startRuntime(match.id,match.players,mode);return json(res,201,{status:"matched",matchId:match.id,snapshot:runtime.snapshot()});
+  const runtime=startRuntime(match.id,match.players,mode);notifyMatchFound(match.players,match.id,runtime);return json(res,201,{status:"matched",matchId:match.id,snapshot:runtime.snapshot()});
  }
  if(req.method==="POST"&&url.pathname==="/v1/matchmaking/leave"){await pool.query("DELETE FROM matchmaking_queue WHERE player_id=$1",[playerId]);return json(res,200,{left:true});}
  throw httpError(404,"NOT_FOUND");
