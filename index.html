@@ -401,6 +401,15 @@ function handleOnlineEvent(event){
  try{onlineEventHandler(event);}catch{}
 }
 window.PEN_GAME_ONLINE=Object.freeze({
+ async initialize(options={}){
+  if(!window.PEN_PLATFORM)throw new Error('PLATFORM_BRIDGE_NOT_LOADED');
+  const platform=await window.PEN_PLATFORM.initialize(Object.assign({},options,{onEvent:handleOnlineEvent}));
+  if(platform.status==='authenticated'){
+   const catalogue=await platform.online.getPens();
+   this.attach(platform.online,platform.session.playerId,catalogue.pens||[]);
+  }
+  return platform;
+ },
  attach(client,playerId,catalog=[],onEvent){
   onlineClient=client;onlinePlayerId=String(playerId||'');onlineCatalog=Array.isArray(catalog)?catalog.slice():[];
   onlineEventHandler=typeof onEvent==='function'?onEvent:()=>{};
@@ -409,11 +418,39 @@ window.PEN_GAME_ONLINE=Object.freeze({
  applySnapshot:applyOnlineSnapshot,
  handleEvent:handleOnlineEvent,
  async connect(){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.connect();},
- async queue(modeName){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');const result=await onlineClient.queue(modeName);if(result.snapshot)applyOnlineSnapshot(result.snapshot);return result;},
- async createParty(settings){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.createRoom(settings);},
- async joinParty(inviteCode){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.joinRoom(inviteCode);},
- async startParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');const result=await onlineClient.startRoom(roomId);if(result.snapshot)applyOnlineSnapshot(result.snapshot);return result;},
- async subscribeRoom(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');onlineClient.subscribeRoom(roomId);return onlineClient.roomState(roomId);},
+ async queue(modeName){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();
+  const result=await onlineClient.queue(modeName);
+  if(result.snapshot){applyOnlineSnapshot(result.snapshot);onlineClient.subscribeMatch(result.matchId);}
+  return result;
+ },
+ async createParty(settings){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();
+  const result=await onlineClient.createRoom(settings);
+  if(result.room)onlineClient.subscribeRoom(result.room.id);
+  return result;
+ },
+ async joinParty(inviteCode){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();
+  const result=await onlineClient.joinRoom(inviteCode);
+  if(result.room)onlineClient.subscribeRoom(result.room.id);
+  return result;
+ },
+ async startParty(roomId){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();
+  const result=await onlineClient.startRoom(roomId);
+  if(result.snapshot){applyOnlineSnapshot(result.snapshot);onlineClient.subscribeMatch(result.matchId);}
+  return result;
+ },
+ async subscribeRoom(roomId){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();onlineClient.subscribeRoom(roomId);
+  return onlineClient.roomState(roomId);
+ },
  async setReady(roomId,ready){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.setReady(roomId,ready);},
  async leaveParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.leaveRoom(roomId);},
  close(){if(onlineClient)onlineClient.close();onlineClient=null;onlineMode=false;onlineMatchId=null;onlineTurnPlayerId=null;onlineRosterKey='';mainDesk.scale.set(1,1,1);}
