@@ -1,0 +1,27 @@
+-- Stable public catalogue IDs for the initial 24 regular pens.
+-- Keep these IDs stable across content updates; update content_version when definitions change.
+INSERT INTO pens (id, display_name, content_version, enabled) VALUES
+  ('crystal-ballpoint', 'Crystal Ballpoint', 1, TRUE),
+  ('fountain-pen', 'Fountain Pen', 1, TRUE),
+  ('gel-click-pen', 'Gel Click Pen', 1, TRUE),
+  ('highlighter', 'Highlighter', 1, TRUE),
+  ('mechanical-pencil', 'Mechanical Pencil', 1, TRUE),
+  ('permanent-marker', 'Permanent Marker', 1, TRUE),
+  ('clear-demonstrator', 'Clear Demonstrator', 1, TRUE),
+  ('wooden-pencil', 'Wooden Pencil', 1, TRUE),
+  ('pocket-ballpoint', 'Pocket Ballpoint', 1, TRUE),
+  ('carbon-fiber', 'Carbon Fiber', 1, TRUE),
+  ('soft-grip-gel', 'Soft Grip Gel', 1, TRUE),
+  ('vintage-rollerball', 'Vintage Rollerball', 1, TRUE),
+  ('twin-marker', 'Twin Marker', 1, TRUE),
+  ('multi-color-clicker', 'Multi-Color Clicker', 1, TRUE),
+  ('slim-needlepoint', 'Slim Needlepoint', 1, TRUE),
+  ('chunky-paint-marker', 'Chunky Paint Marker', 1, TRUE),
+  ('twist-mechanic', 'Twist Mechanic', 1, TRUE),
+  ('glass-dip-pen', 'Glass Dip Pen', 1, TRUE),
+  ('brass-executive', 'Brass Executive', 1, TRUE),
+  ('neon-tube', 'Neon Tube', 1, TRUE),
+  ('calligraphy-fountain', 'Calligraphy Fountain', 1, TRUE),
+  ('camo-field-pen', 'Camo Field Pen', 1, TRUE),
+  ('prism-roller', 'Prism Roller', 1, TRUE),
+  ('tactical-stylus', 'Tactical Stylus', 1, TRUE);
