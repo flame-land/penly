@@ -78,19 +78,25 @@ async function finalizeMatch(result){
   const updated=await db.query("UPDATE matches SET status='completed',winner_player_id=$2,completed_at=NOW() WHERE id=$1 AND status='active' RETURNING id",[result.matchId,result.winnerId]);
   if(!updated.rowCount)return;
   for(const [playerId,score] of Object.entries(result.scores)){
-   const won=playerId===result.winnerId,loss=!won;
-   await db.query("UPDATE match_players SET result=$3,score_for=$4 WHERE match_id=$1 AND player_id=$2",[result.matchId,playerId,won?"win":loss?"loss":"draw",score]);
+   const draw=!result.winnerId,won=playerId===result.winnerId,loss=!won&&!draw;
+   await db.query("UPDATE match_players SET result=$3,score_for=$4 WHERE match_id=$1 AND player_id=$2",[result.matchId,playerId,draw?"draw":won?"win":"loss",score]);
    await db.query("UPDATE player_profiles SET matches_played=matches_played+1,wins=wins+$2,losses=losses+$3,round_wins=round_wins+$4,updated_at=NOW() WHERE player_id=$1",[playerId,won?1:0,loss?1:0,score]);
    if(won)await db.query("INSERT INTO wallet_ledger(transaction_id,player_id,amount,reason,idempotency_key,match_id) VALUES($1,$2,10,'match_win',$3,$4) ON CONFLICT(idempotency_key) DO NOTHING",[crypto.randomUUID(),playerId,"match:"+result.matchId+":win:"+playerId,result.matchId]);
   }
+  await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[result.matchId]);
+  await db.query("UPDATE room_members SET ready=FALSE WHERE room_id IN (SELECT id FROM rooms WHERE active_match_id IS NULL AND status='open')");
  });
  const runtime=runtimes.get(result.matchId);if(runtime)runtime.stop();
  broadcastMatch(result.matchId,"match.completed",{result});
 }
 async function launchMatch(players,mode,roomId=null){
- const matchId=await transaction(async db=>createMatchRecord(db,players,mode));
+ const matchId=await transaction(async db=>{
+  const id=await createMatchRecord(db,players,mode);
+  if(roomId){const changed=await db.query("UPDATE rooms SET status='in_match',active_match_id=$2,updated_at=NOW() WHERE id=$1 AND status='open'",[roomId,id]);if(!changed.rowCount)throw httpError(409,"ROOM_NOT_OPEN");}
+  return id;
+ });
  const runtime=startRuntime(matchId,players,mode);
- if(roomId){await pool.query("UPDATE rooms SET status='in_match',updated_at=NOW() WHERE id=$1",[roomId]);broadcastRoom(roomId,"room.match_started",{matchId,arena:runtime.arena});}
+ if(roomId)broadcastRoom(roomId,"room.match_started",{matchId,arena:runtime.arena});
  return {matchId,snapshot:runtime.snapshot()};
 }
 async function handleApi(req,res,url){
@@ -175,13 +181,19 @@ async function handleApi(req,res,url){
    const snapshot=await roomSnapshot(pool,roomId);broadcastRoom(roomId,"room.state",{room:snapshot});return json(res,200,{room:snapshot});
   }
   if(req.method==="POST"&&action==="start"){
-   const b=await pool.query("SELECT * FROM rooms WHERE id=$1 FOR UPDATE",[roomId]);if(!b.rowCount||b.rows[0].host_player_id!==playerId)throw httpError(403,"HOST_ONLY");
-   const room=b.rows[0];if(room.status!=="open")throw httpError(409,"ROOM_NOT_OPEN");
-   const members=await pool.query("SELECT m.player_id,p.display_name,m.ready FROM room_members m JOIN player_profiles p ON p.player_id=m.player_id WHERE m.room_id=$1 ORDER BY m.seat",[roomId]);
-   const min=room.mode==="duel"?2:3;if(members.rowCount<min||members.rowCount>room.max_players||members.rows.some(x=>!x.ready))throw httpError(409,"ROOM_NOT_READY");
-   const players=members.rows.map(x=>({id:x.player_id,name:x.display_name}));
-   const match=await launchMatch(players,room.mode,roomId);
-   return json(res,201,{matchId:match.matchId,snapshot:match.snapshot,arena:getArenaSpec(players.length)});
+   const prepared=await transaction(async db=>{
+    const roomQ=await db.query("SELECT * FROM rooms WHERE id=$1 FOR UPDATE",[roomId]);if(!roomQ.rowCount||roomQ.rows[0].host_player_id!==playerId)throw httpError(403,"HOST_ONLY");
+    const room=roomQ.rows[0];if(room.status!=="open")throw httpError(409,"ROOM_NOT_OPEN");
+    const members=await db.query("SELECT m.player_id,p.display_name,m.ready FROM room_members m JOIN player_profiles p ON p.player_id=m.player_id WHERE m.room_id=$1 ORDER BY m.seat",[roomId]);
+    const min=room.mode==="duel"?2:3;if(members.rowCount<min||members.rowCount>room.max_players||members.rows.some(x=>!x.ready))throw httpError(409,"ROOM_NOT_READY");
+    const players=members.rows.map(x=>({id:x.player_id,name:x.display_name}));
+    const matchId=await createMatchRecord(db,players,room.mode);
+    await db.query("UPDATE rooms SET status='in_match',active_match_id=$2,updated_at=NOW() WHERE id=$1",[roomId,matchId]);
+    return {matchId,players,mode:room.mode};
+   });
+   const runtime=startRuntime(prepared.matchId,prepared.players,prepared.mode);
+   broadcastRoom(roomId,"room.match_started",{matchId:prepared.matchId,arena:runtime.arena});
+   return json(res,201,{matchId:prepared.matchId,snapshot:runtime.snapshot(),arena:getArenaSpec(prepared.players.length)});
   }
   if(req.method==="POST"&&action==="leave"){
    await transaction(async db=>{
