@@ -26,13 +26,15 @@ Never commit secrets or put them in browser configuration.
 Apply migrations in order:
 1. `server/migrations/001_initial_schema.sql`
 2. `server/migrations/002_seed_pen_catalog.sql`
-3. `server/migrations/003_rooms_and_matchmaking.sql`\n4. `server/migrations/004_account_deletion.sql`
+3. `server/migrations/003_rooms_and_matchmaking.sql`
+4. `server/migrations/004_account_deletion.sql`
 
 The service does not automatically run schema migrations at boot. Run `npm run migrate` before starting the API. The runner applies ordered SQL files under `server/migrations/`, records SHA-256 checksums in `schema_migrations`, serializes concurrent migration attempts with a PostgreSQL advisory lock, and refuses edits to already-applied migrations.
 
 ## API surface
 - `POST /api/discord/token`: exchange Activity authorization code, verify Discord user identity, create/load internal player, return short-lived Pen Fight session.
-- `GET /v1/me`: authenticated profile, wallet ledger balance and owned pens.\n- `POST /v1/me/delete`: delete the authenticated account and its personal data; blocked while the player is in an active match.
+- `GET /v1/me`: authenticated profile, wallet ledger balance and owned pens.
+- `POST /v1/me/delete`: delete the authenticated account and its personal data; blocked while the player is in an active match.
 - `GET /v1/pens`: public enabled pen catalogue.
 - `POST /v1/rooms`: create private room and one-time invite code.
 - `POST /v1/rooms/join`: join with invite code.
@@ -62,7 +64,11 @@ A reconnecting player authenticates again through Discord and subscribes to the 
 - Input bounds, turn ownership and server-only physics.
 - Never trust client-provided match results or rewards.
 
-## Client integration boundary\n\n`platform/pen-platform.js` exposes `PEN_PLATFORM.initialize()` and `PEN_PLATFORM.createOnlineClient()` without prescribing the screen design. After authentication, the UI should connect the returned online client, subscribe to the selected room/match, react to `match.found` and `room.match_started`, and send only flick intents. The existing local renderer remains a local two-player renderer; no online snapshot-to-3D-renderer adapter is claimed.\n\n## Operations and release blockers
+## Client integration boundary
+
+`platform/pen-platform.js` exposes `PEN_PLATFORM.initialize()` and `PEN_PLATFORM.createOnlineClient()` without prescribing the screen design. After authentication, the UI should connect the returned online client, subscribe to the selected room/match, react to `match.found` and `room.match_started`, and send only flick intents. The existing local renderer remains a local two-player renderer; no online snapshot-to-3D-renderer adapter is claimed.
+
+## Operations and release blockers
 - Configure managed PostgreSQL backups and test restore.
 - Add shared rate limiting, distributed WebSocket fanout, metrics, alerts and log redaction.
 - Run external security review and dependency audit.
