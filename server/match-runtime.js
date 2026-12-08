@@ -13,7 +13,7 @@ class MatchRuntime{
   if(mode==="duel"&&players.length!==2||mode==="ffa"&&players.length<3)throw new Error("Player count does not match mode");
   this.matchId=matchId;this.players=players.map(p=>({id:String(p.id),name:String(p.name||"Player"),mass:clamp(Number(p.mass)||1,.7,1.6),power:clamp(Number(p.power)||3.2,2.6,3.9)}));
   this.mode=mode;this.arena=getArenaSpec(players.length);this.onUpdate=onUpdate;this.onComplete=onComplete;this.now=now;
-  this.scores=Object.fromEntries(this.players.map(p=>[p.id,0]));this.turnIndex=0;this.round=1;this.phase="aim";this.status="active";this.still=0;this.elapsed=0;this.tickNo=0;this.disconnects=new Map();this.interval=null;
+  this.scores=Object.fromEntries(this.players.map(p=>[p.id,0]));this.turnIndex=0;this.round=1;this.phase="aim";this.status="active";this.still=0;this.elapsed=0;this.tickNo=0;this.disconnects=new Map();this.forfeited=new Set();this.interval=null;
   this.pens=this.players.map((player,index)=>this.makePen(player,index));
   this.physics=physics.create({getPens:()=>this.pens,getBounds:()=>({TW:this.arena.width,TD:this.arena.depth,FY:-5.2}),getShake:()=>0,setShake:()=>{},onHit:()=>{},sfx:()=>{}});
   this.resetRound(false);
@@ -24,8 +24,8 @@ class MatchRuntime{
  }
  resetRound(advance=true){
   if(advance)this.round++;
-  this.pens.forEach((p,i)=>{const spawn=this.arena.positions[i];Object.assign(p,{x:spawn.x,z:spawn.z,a:spawn.rotation,vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:0,th:0});});
-  this.turnIndex=advance?(this.turnIndex+1)%this.players.length:0;
+  this.pens.forEach((p,i)=>{const spawn=this.arena.positions[i];Object.assign(p,{x:spawn.x,z:spawn.z,a:spawn.rotation,vx:0,vz:0,w:0,y:0,vy:0,tilt:0,f:this.forfeited.has(p.playerId)?1:0,th:0});});
+  this.turnIndex=advance?nextActiveTurn(this.turnIndex,this.pens.map(p=>({eliminated:!!p.f}))):0;
   this.phase="aim";this.still=0;this.elapsed=0;
  }
  start(){if(this.interval||this.status!=="active")return;this.interval=setInterval(()=>this.advance(TICK),1000/60);if(this.interval.unref)this.interval.unref();return this.snapshot();}
@@ -42,13 +42,13 @@ class MatchRuntime{
   this.onUpdate(this.snapshot());return this.snapshot();
  }
  setConnected(playerId,connected){
-  if(!this.players.some(p=>p.id===playerId))return;
+  if(!this.players.some(p=>p.id===playerId)||this.forfeited.has(playerId))return;
   if(connected)this.disconnects.delete(playerId);else if(!this.disconnects.has(playerId))this.disconnects.set(playerId,this.now());
  }
  advance(dt=TICK){
   if(this.status!=="active")return this.snapshot();
   let disconnected=false;
-  for(const [id,at] of this.disconnects){if(this.now()-at>=DISCONNECT_GRACE_MS){const p=this.pens.find(x=>x.playerId===id);if(p&&!p.f){p.f=1;disconnected=true;}this.disconnects.delete(id);}}
+  for(const [id,at] of this.disconnects){if(this.now()-at>=DISCONNECT_GRACE_MS){const p=this.pens.find(x=>x.playerId===id);if(p&&!p.f){p.f=1;disconnected=true;}this.forfeited.add(id);this.disconnects.delete(id);}}
   if(this.phase==="round-break"){this.advanceBreak();if(this.phase==="aim")this.onUpdate(this.snapshot());return this.snapshot();}
   if(this.phase==="aim"){
    const survivors=this.pens.filter(p=>!p.f);
