@@ -457,6 +457,13 @@ window.PEN_GAME_ONLINE=Object.freeze({
  },
  async setReady(roomId,ready){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.setReady(roomId,ready);},
  async leaveParty(roomId){if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');return onlineClient.leaveRoom(roomId);},
+ async reconnect(matchId,roomId){
+  if(!onlineClient)throw new Error('ONLINE_CLIENT_NOT_ATTACHED');
+  await onlineClient.connect();
+  if(roomId){await onlineClient.reconnectRoom(roomId);onlineClient.subscribeRoom(roomId);}
+  if(matchId)onlineClient.subscribeMatch(matchId);
+  return true;
+ },
  close(){if(onlineClient)onlineClient.close();onlineClient=null;disposeOnlinePens();onlineMode=false;onlineMatchId=null;onlineTurnPlayerId=null;onlineRosterKey='';onlinePlayerId=null;mainDesk.scale.set(1,1,1);phase='menu';mode='bench';turn=0;$('menu').style.display='';}
 });
 
