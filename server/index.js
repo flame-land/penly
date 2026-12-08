@@ -216,8 +216,7 @@ async function handler(req,res){
   if(req.method==="OPTIONS"){res.writeHead(204);res.end();return;}
   if(!originAllowed(req))return json(res,403,{error:"ORIGIN_NOT_ALLOWED"});
   const result=await handleApi(req,res,url);return result;
- }catch(e){if(res.headersSent)return;const status=e.status||500;if(status>=500)process.stderr.write("api error: "+(e.code||"INTERNAL")+"
-");json(res,status,{error:e.code||"INTERNAL_ERROR"});}
+ }catch(e){if(res.headersSent)return;const status=e.status||500;if(status>=500)process.stderr.write("api error: "+(e.code||"INTERNAL")+"\\n");json(res,status,{error:e.code||"INTERNAL_ERROR"});}
 }
 server.on("upgrade",(req,socket,head)=>{
  const origin=req.headers.origin;if(origin&&!ALLOWED_ORIGINS.has(origin)){socket.destroy();return;}
@@ -282,6 +281,5 @@ async function boot(){
  await pool.query("UPDATE rooms SET status='open',updated_at=NOW() WHERE status='in_match'");
  server.listen(PORT,()=>process.stdout.write("Pen Fight API listening on "+PORT+"\\n"));
 }
-if(require.main===module)boot().catch(err=>{process.stderr.write("startup failed: "+err.message+"
-");process.exit(1);});
+if(require.main===module)boot().catch(err=>{process.stderr.write("startup failed: "+err.message+"\\n");process.exit(1);});
 module.exports={server,pool,verify,sign};
