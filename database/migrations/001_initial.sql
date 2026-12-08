@@ -1,1 +1,3 @@
--- DEPRECATED LEGACY FILE. Do not apply this migration.\n-- The authoritative, checksum-tracked schema is server/migrations/.\n-- Apply it with `npm run migrate` from the repository root.\n
+-- DEPRECATED LEGACY FILE. Do not apply this migration.
+-- The authoritative, checksum-tracked schema is server/migrations/.
+-- Apply it with `npm run migrate` from the repository root.
