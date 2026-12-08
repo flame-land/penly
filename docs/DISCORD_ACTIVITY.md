@@ -6,7 +6,7 @@ Run Pen Fight as a Discord Embedded App (Activity) without turning Discord into 
 
 ## Current repository status
 
-The current repository is a static Three.js game. It has no package manifest, server process, Discord Embedded App SDK dependency, HTTPS deployment, Discord application configuration, or backend authentication endpoint. Therefore this document is an integration contract and setup plan, not a claim that the Activity is already launchable.
+The current repository remains a static Three.js game without a backend or deployed Activity. `platform/discord-activity.js` now provides a guarded bootstrap contract. It requires an official SDK factory and configured application ID, and intentionally does not authenticate until both exist.
 
 ## Required Discord-side setup
 
