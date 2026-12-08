@@ -6,13 +6,13 @@ const {nextActiveTurn}=require("../shared/turn-control.js");
 const MAX_PLAYERS=10, TARGET_SCORE=3, TICK=1/60, DISCONNECT_GRACE_MS=30000;
 function clamp(n,min,max){return Math.max(min,Math.min(max,n));}
 class MatchRuntime{
- constructor({matchId,players,mode,onUpdate=()=>{},onComplete=()=>{},now=()=>Date.now()}){
+ constructor({matchId,players,mode,onUpdate=()=>{},onComplete=()=>{},onAbort=()=>{},now=()=>Date.now()}){
   if(!matchId||!Array.isArray(players)||players.length<2||players.length>MAX_PLAYERS)throw new Error("Invalid match configuration");
   if(new Set(players.map(p=>p.id)).size!==players.length||players.some(p=>!p.id))throw new Error("Player IDs must be unique");
   if(mode!=="duel"&&mode!=="ffa")throw new Error("Invalid match mode");
   if(mode==="duel"&&players.length!==2||mode==="ffa"&&players.length<3)throw new Error("Player count does not match mode");
   this.matchId=matchId;this.players=players.map(p=>({id:String(p.id),name:String(p.name||"Player"),mass:clamp(Number(p.mass)||1,.7,1.6),power:clamp(Number(p.power)||3.2,2.6,3.9)}));
-  this.mode=mode;this.arena=getArenaSpec(players.length);this.onUpdate=onUpdate;this.onComplete=onComplete;this.now=now;
+  this.mode=mode;this.arena=getArenaSpec(players.length);this.onUpdate=onUpdate;this.onComplete=onComplete;this.onAbort=onAbort;this.now=now;
   this.scores=Object.fromEntries(this.players.map(p=>[p.id,0]));this.turnIndex=0;this.round=1;this.phase="aim";this.status="active";this.still=0;this.elapsed=0;this.tickNo=0;this.disconnects=new Map();this.forfeited=new Set();this.interval=null;
   this.pens=this.players.map((player,index)=>this.makePen(player,index));
   this.physics=physics.create({getPens:()=>this.pens,getBounds:()=>({TW:this.arena.width,TD:this.arena.depth,FY:-5.2}),getShake:()=>0,setShake:()=>{},onHit:()=>{},sfx:()=>{}});
@@ -52,6 +52,8 @@ class MatchRuntime{
   if(this.phase==="round-break"){this.advanceBreak();if(this.phase==="aim")this.onUpdate(this.snapshot());return this.snapshot();}
   if(this.phase==="aim"){
    const survivors=this.pens.filter(p=>!p.f);
+   if(this.forfeited.size===this.players.length){this.abort();return this.snapshot();}
+   if(this.forfeited.size===this.players.length){this.abort();return this.snapshot();}
    if(survivors.length<=1){this.finishRound(survivors[0]&&survivors[0].playerId||null);return this.snapshot();}
    if(disconnected&&this.pens[this.turnIndex].f)this.turnIndex=nextActiveTurn(this.turnIndex,this.pens.map(p=>({eliminated:!!p.f})));
    if(disconnected)this.onUpdate(this.snapshot());
@@ -70,6 +72,11 @@ class MatchRuntime{
   }
   if(this.tickNo%3===0)this.onUpdate(this.snapshot());
   return this.snapshot();
+ }
+ abort(){
+  if(this.status!=="active")return;
+  this.status="aborted";this.phase="aborted";this.stop();
+  this.onAbort({matchId:this.matchId,reason:"ALL_PLAYERS_DISCONNECTED"});
  }
  finishRound(winnerId){
   if(winnerId)this.scores[winnerId]=(this.scores[winnerId]||0)+1;
