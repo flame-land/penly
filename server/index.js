@@ -80,7 +80,8 @@ async function abortMatch(result){
   await db.query("UPDATE room_members SET ready=FALSE WHERE room_id IN (SELECT id FROM rooms WHERE active_match_id=$1)",[result.matchId]);
   await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[result.matchId]);
  });
- broadcastMatch(result.matchId,"match.aborted",{reason:result.reason});\n runtimes.delete(result.matchId);
+ broadcastMatch(result.matchId,"match.aborted",{reason:result.reason});
+ runtimes.delete(result.matchId);
 }
 async function finalizeMatch(result){
  await transaction(async db=>{
@@ -96,7 +97,8 @@ async function finalizeMatch(result){
   await db.query("UPDATE rooms SET status='open',active_match_id=NULL,updated_at=NOW() WHERE active_match_id=$1",[result.matchId]);
  });
  const runtime=runtimes.get(result.matchId);if(runtime)runtime.stop();
- broadcastMatch(result.matchId,"match.completed",{result});\n runtimes.delete(result.matchId);
+ broadcastMatch(result.matchId,"match.completed",{result});
+ runtimes.delete(result.matchId);
 }
 async function launchMatch(players,mode,roomId=null){
  const matchId=await transaction(async db=>{
